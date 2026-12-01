@@ -1,0 +1,4 @@
+*.py
+dev.mjs
+__pycache__
+quiz.config.local.json

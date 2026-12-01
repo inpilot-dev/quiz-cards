@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+.env*
+cards.json
+.vercel
+quiz.config.local.json
+__pycache__/
+drafts/

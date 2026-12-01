@@ -1,0 +1,3 @@
+#!/bin/sh
+# quiz-cards check <deck> | quiz-cards collect
+exec python3 "$(dirname "$0")/../collect.py" "$@"

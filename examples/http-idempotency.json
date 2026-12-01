@@ -1,0 +1,168 @@
+{
+  "format": "quiz-cards/deck@1",
+  "title": "HTTP idempotency",
+  "lang": "en",
+  "topic": "Web APIs",
+  "tags": [
+    "http"
+  ],
+  "source": "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2",
+  "items": [
+    {
+      "learn": {
+        "title": "Idempotent = doing it twice changes nothing more",
+        "lines": [
+          "A method is idempotent when two identical requests leave the server in the same state as one.",
+          "PUT and DELETE are idempotent by definition; POST and PATCH are not.",
+          "That is what makes a request safe to retry after a timeout or a dropped connection."
+        ],
+        "ex": "DELETE /cart/items/42 sent twice: the item is gone either way."
+      },
+      "q": "Your mobile app times out on PUT /profile that sets a new display name. Can the app retry automatically?",
+      "options": [
+        "No — the server may now store the new name twice",
+        "Yes — a second identical PUT leaves the same profile",
+        "Only if the first attempt returned 201 Created",
+        "Only if the retry is sent as a POST instead"
+      ],
+      "answer": 1,
+      "why": [
+        "A replace cannot create a second copy; that risk belongs to POST, which creates or appends.",
+        "PUT sets the resource to the body you send. Sending the same body again ends in the same state.",
+        "The app never saw the first response, so it cannot branch on its status code.",
+        "POST is the method without the idempotency guarantee; switching to it makes the retry less safe."
+      ],
+      "src": "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2"
+    },
+    {
+      "learn": {
+        "title": "Same state, not same response",
+        "lines": [
+          "Idempotency is about the effect on the server, not about getting an identical response back.",
+          "A repeated DELETE may answer 404 or 410 because the thing is already gone.",
+          "Clients should treat that as success when they are retrying their own request."
+        ],
+        "ex": "First DELETE /files/7 → 204. The retry → 404. The file is deleted once in both cases."
+      },
+      "q": "A job deletes stale files with DELETE /files/{id} and retries on timeouts. Retries sometimes get 404 and the job marks them as failures. What should change?",
+      "options": [
+        "Switch the job to POST /files/{id}/delete",
+        "Stop retrying DELETE, since it is not idempotent",
+        "Make the server re-create the file before deleting",
+        "Treat 404 on a retried DELETE as done"
+      ],
+      "answer": 3,
+      "why": [
+        "A POST endpoint loses the built-in retry guarantee and still has to handle missing files.",
+        "DELETE is idempotent: the server state after two deletes equals the state after one.",
+        "Re-creating data to make a response look consistent changes state and defeats the point.",
+        "The first attempt already removed the file; the 404 is the server confirming the state you wanted."
+      ],
+      "src": "https://www.rfc-editor.org/rfc/rfc9110#section-9.3.5"
+    },
+    {
+      "learn": {
+        "title": "Idempotency keys make POST retry-safe",
+        "lines": [
+          "The client sends a unique key with a non-idempotent request, for example an Idempotency-Key header.",
+          "The server stores the key with the result of the first request it processed.",
+          "A repeat with the same key returns the stored result instead of doing the work again."
+        ],
+        "ex": "Payment APIs accept a key per checkout attempt so a retried charge is not charged twice."
+      },
+      "q": "Users double-tap “Pay” on a slow network and some get charged twice through POST /charges. Which fix stops the double charge on the server?",
+      "options": [
+        "One key per checkout, sent with every retry",
+        "Disable the button for two seconds after a tap",
+        "A fresh random key generated for each request",
+        "Return 409 Conflict for any second charge"
+      ],
+      "answer": 0,
+      "why": [
+        "Both taps and any network retries carry the same key, so the server processes the charge once and replays the result.",
+        "The UI fix helps, but retries from the HTTP client or a flaky network still reach the server twice.",
+        "A new key per request makes every retry look like a new payment, which is the bug you have now.",
+        "Rejecting every second charge blocks real repeat purchases and still gives the client no stored result."
+      ],
+      "src": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+    },
+    {
+      "learn": {
+        "title": "A key belongs to one request body",
+        "lines": [
+          "An idempotency key promises “this is the same request as before”.",
+          "If the same key arrives with a different body, the client has a bug, not a retry.",
+          "The server should reject it instead of replaying the old result or running the new one."
+        ],
+        "ex": "Key k1 first came with amount 10. It comes back with amount 50 → error, not a silent replay."
+      },
+      "q": "Your server stores idempotency keys. A request arrives with a known key but a different amount than the first time. What should it do?",
+      "options": [
+        "Replay the stored result for the first amount",
+        "Process the new amount and overwrite the key",
+        "Reject it with an error that names the mismatch",
+        "Process it as a new charge under a new key"
+      ],
+      "answer": 2,
+      "why": [
+        "The client would believe the new amount went through while the server charged the old one.",
+        "Overwriting means a later retry of the first request would charge again: the guarantee is gone.",
+        "A changed body under the same key means the client reused a key by mistake; failing loudly lets it fix that.",
+        "The client asked for idempotent handling; silently starting a second charge breaks that contract."
+      ],
+      "src": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+    },
+    {
+      "learn": {
+        "title": "Safe methods must not change state",
+        "lines": [
+          "GET and HEAD are “safe”: clients, proxies and crawlers may send them at any time.",
+          "Link previews, prefetchers and security scanners follow GET links without a human.",
+          "Anything that changes state belongs behind POST, PUT, PATCH or DELETE."
+        ],
+        "ex": "An email scanner opening every link would trigger a GET-based “confirm” action on its own."
+      },
+      "q": "Your newsletter emails contain GET /unsubscribe?u=123 links. Users report being unsubscribed without clicking anything. What is the fix?",
+      "options": [
+        "Add rate limiting to the unsubscribe URL",
+        "Make the GET handler idempotent instead",
+        "Sign the URL so only the user can open it",
+        "Link to a page whose button sends a POST"
+      ],
+      "answer": 3,
+      "why": [
+        "One scanner visit per email is enough to unsubscribe; rate limits do not tell bots from people.",
+        "It already is idempotent: unsubscribing twice is the same as once. The problem is that GET must be safe.",
+        "A signed link still sits in the email, and the scanner opens the same signed URL the user would.",
+        "Scanners follow GET links but do not submit forms, so the change happens only when a person confirms."
+      ],
+      "src": "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.1"
+    },
+    {
+      "learn": {
+        "title": "The method is a promise your handler must keep",
+        "lines": [
+          "Choosing PUT tells every client and proxy that retries are harmless.",
+          "If the handler adds or increments instead of replacing, that promise is false.",
+          "Either make the body describe the final state, or use POST with an idempotency key."
+        ],
+        "ex": "PUT /stock/9 with {\"set\": 40} is idempotent; with {\"add\": 5} it is not."
+      },
+      "q": "PUT /wallets/5 with body {\"add\": 100} sometimes credits 200 after client retries. Which change fixes the design?",
+      "options": [
+        "Keep PUT and tell clients not to retry it",
+        "Send the final balance, or POST with a key",
+        "Change it to PATCH so retries are expected",
+        "Log duplicates and refund them every night"
+      ],
+      "answer": 1,
+      "why": [
+        "HTTP libraries and proxies may retry PUT on their own because the method says it is safe to.",
+        "A body with the target state makes a repeat harmless; a keyed POST makes the increment run once.",
+        "PATCH is not idempotent either, so the double credit stays; it only stops advertising a false promise.",
+        "Cleaning up later accepts wrong balances in between and treats a design bug as an operations task."
+      ],
+      "src": "https://www.rfc-editor.org/rfc/rfc9110#section-9.3.4"
+    }
+  ]
+}

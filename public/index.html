@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Quiz Cards</title>
+<meta name="description" content="Learn a short card, then apply it to a situation. Spaced repetition, works offline.">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f6f5f1}
+@media (prefers-color-scheme:dark){body{background:#16171a;color:#eceae4}}
+#sync{font:12px -apple-system,sans-serif;color:#8a877f;text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<main id="app"><p style="font:14px -apple-system,sans-serif;color:#8a877f;text-align:center">불러오는 중…</p><noscript>Quiz Cards needs JavaScript. · 이 화면은 JavaScript가 필요하다.</noscript></main>
+<p id="sync" aria-live="polite"></p>
+<script src="srs.js"></script>
+<script src="quiz.js"></script>
+<script>
+/* 기록 어댑터: store = {get(id), put(id, rec), days()}
+   - 이 기기: localStorage (기본, 늘 켜짐 — 오프라인 사본)
+   - 서버(선택): /api/progress 가 200이면 정본. 404(저장소 없음)면 이 기기만. 네트워크 실패면 못 보낸 줄을 큐에 두고 online 때 보낸다.
+   합칠 때는 last(시각)가 늦은 쪽을 쓴다. */
+(function () {
+  var LS = 'quiz-progress', PQ = 'quiz-pending', DAYS = 'quiz-days', line = document.getElementById('sync');
+  function rd(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function isKo() { return QZ_LANG() === 'ko'; }
+  var prog = rd(LS, {}), pend = rd(PQ, {}), days = rd(DAYS, []), server = 'unknown'; // unknown | on | off
+
+  function merge(remote) {
+    for (var id in remote) if (!prog[id] || (remote[id].last || '') > (prog[id].last || '')) prog[id] = remote[id];
+    wr(LS, prog);
+  }
+  function flush() {
+    var ids = Object.keys(pend);
+    if (server === 'off' || !ids.length) return Promise.resolve();
+    var body = {}; ids.forEach(function (id) { body[id] = pend[id]; });
+    return fetch('api/progress', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) {
+        if (r.status === 404) { server = 'off'; return; }
+        if (!r.ok) throw r.status;
+        ids.forEach(function (id) { if (pend[id] === body[id]) delete pend[id]; });
+        wr(PQ, pend); line.textContent = isKo() ? '기록 저장됨' : 'Progress saved';
+      }).catch(function () {
+        var n = Object.keys(pend).length;
+        line.textContent = isKo() ? '오프라인 — 기록 ' + n + '개를 이 기기에 보관 중' : 'Offline — keeping ' + n + ' records on this device';
+      });
+  }
+  var store = {
+    get: function (id) { return prog[id]; },
+    put: function (id, r) {
+      prog[id] = r; wr(LS, prog);
+      var d = QZ_SRS.day(Date.now()); if (days.indexOf(d) < 0) { days.push(d); wr(DAYS, days.slice(-400)); }
+      if (server !== 'off') { pend[id] = r; wr(PQ, pend); flush(); }
+    },
+    days: function () { return days; }
+  };
+  window.addEventListener('online', flush);
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  function cardsFrom(url) { return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); }
+  Promise.all([
+    // 내 덱(cards.json)이 없으면 예시 덱(examples.json) — 공개 데모
+    cardsFrom('cards.json').catch(function () { return cardsFrom('examples.json'); })
+      .then(function (c) { wr('quiz-cards', c); return c; }, function (e) { var c = rd('quiz-cards', []); if (c.length) return c; throw e; }),
+    fetch('api/progress').then(function (r) {
+      if (r.status === 404) { server = 'off'; line.textContent = isKo() ? '기록은 이 기기에만 저장된다' : 'Progress is saved on this device'; return {}; }
+      if (!r.ok) throw r.status;
+      server = 'on'; return r.json();
+    }).catch(function () { return {}; })
+  ]).then(function (res) {
+    merge(res[1]);
+    flush();
+    QuizSession(document.getElementById('app'), res[0], store);
+  }).catch(function (e) { document.getElementById('app').textContent = (isKo() ? '문항을 못 읽었다: ' : 'Could not load cards: ') + e; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/inpilot-dev/quiz-cards/schema/deck.v1.schema.json",
+  "title": "quiz-cards deck v1",
+  "description": "A deck of learn-then-apply cards. Spec: docs/deck-format.md",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "format": { "const": "quiz-cards/deck@1" },
+    "title": { "type": "string" },
+    "lang": { "type": "string", "description": "BCP 47 tag of the content, e.g. en, ko" },
+    "topic": { "type": "string", "description": "Default topic for items without one" },
+    "tags": { "$ref": "#/$defs/tags" },
+    "source": { "type": "string", "description": "Default src for items without one (URL or file path)" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "text": { "type": "string", "minLength": 1 },
+    "learn": {
+      "type": "object",
+      "required": ["title", "lines"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/text" }, "minItems": 1, "maxItems": 5, "description": "Exactly 3 is recommended" },
+        "ex": { "type": "string", "description": "One concrete example" }
+      },
+      "additionalProperties": false
+    },
+    "item": {
+      "type": "object",
+      "required": ["q"],
+      "properties": {
+        "topic": { "type": "string" },
+        "learn": { "$ref": "#/$defs/learn" },
+        "q": { "$ref": "#/$defs/text" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/text" }, "minItems": 2, "maxItems": 5, "uniqueItems": true },
+        "answer": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "why": { "type": "array", "items": { "$ref": "#/$defs/text" }, "minItems": 2, "maxItems": 5 },
+        "o": {
+          "type": "array", "minItems": 2, "maxItems": 5,
+          "items": { "type": "object", "required": ["t", "why"], "properties": { "t": { "$ref": "#/$defs/text" }, "why": { "$ref": "#/$defs/text" } } }
+        },
+        "a": { "type": "string", "description": "With o: the t of the correct option" },
+        "src": { "type": "string", "description": "Where in the original this comes from: URL#anchor or path:line" },
+        "tags": { "$ref": "#/$defs/tags" }
+      },
+      "oneOf": [
+        { "required": ["options", "answer", "why"], "not": { "anyOf": [{ "required": ["o"] }, { "required": ["a"] }] } },
+        { "required": ["o", "a"], "not": { "anyOf": [{ "required": ["options"] }, { "required": ["answer"] }, { "required": ["why"] }] } }
+      ]
+    }
+  }
+}

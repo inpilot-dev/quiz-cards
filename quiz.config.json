@@ -1,0 +1,9 @@
+{
+  "sources": [
+    { "glob": "examples/*.json", "tag": "example" },
+    { "glob": "decks/**/*.json", "tag": "deck" }
+  ],
+  "block_dirs": [],
+  "pii": {},
+  "out": "public/cards.json"
+}
