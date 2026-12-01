@@ -1,6 +1,6 @@
 // GET → {id: rec}, POST {id: rec, …} → 늦은 last가 이긴다.
 // 저장소(선택): Upstash Redis REST (Marketplace가 KV_REST_API_* 또는 UPSTASH_REDIS_REST_* 를 넣는다).
-// 없으면 404 → 화면은 이 기기(localStorage)에만 기록한다. QUIZ_DEV_MEMORY=1(dev.mjs)이면 메모리.
+// 없으면 200 {} + X-Quiz-Store: off (콘솔에 404가 안 찍히게) → 화면은 이 기기(localStorage)에만 기록한다. QUIZ_DEV_MEMORY=1(dev.mjs)이면 메모리.
 const env = () => ({
   url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL,
   token: process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN,
@@ -31,7 +31,7 @@ async function putMany(recs) {
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 const off = () => !env().url && !env().mem;
-const NO_STORE = () => json({ error: 'no store — records stay on this device' }, 404);
+const NO_STORE = () => Response.json({}, { headers: { 'cache-control': 'no-store', 'x-quiz-store': 'off' } });
 
 export async function GET() {
   if (off()) return NO_STORE();

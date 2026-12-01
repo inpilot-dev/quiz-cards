@@ -25,7 +25,7 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
 <script>
 /* 기록 어댑터: store = {get(id), put(id, rec), days()}
    - 이 기기: localStorage (기본, 늘 켜짐 — 오프라인 사본)
-   - 서버(선택): /api/progress 가 200이면 정본. 404(저장소 없음)면 이 기기만. 네트워크 실패면 못 보낸 줄을 큐에 두고 online 때 보낸다.
+   - 서버(선택): /api/progress 가 200이면 정본. X-Quiz-Store: off(또는 404, 정적 호스팅)면 이 기기만. 네트워크 실패면 못 보낸 줄을 큐에 두고 online 때 보낸다.
    합칠 때는 last(시각)가 늦은 쪽을 쓴다. */
 (function () {
   var LS = 'quiz-progress', PQ = 'quiz-pending', DAYS = 'quiz-days', line = document.getElementById('sync');
@@ -44,7 +44,7 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
     var body = {}; ids.forEach(function (id) { body[id] = pend[id]; });
     return fetch('api/progress', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) {
-        if (r.status === 404) { server = 'off'; return; }
+        if ((r.status === 404 || r.headers.get('x-quiz-store') === 'off')) { server = 'off'; return; }
         if (!r.ok) throw r.status;
         ids.forEach(function (id) { if (pend[id] === body[id]) delete pend[id]; });
         wr(PQ, pend); line.textContent = isKo() ? '기록 저장됨' : 'Progress saved';
@@ -67,11 +67,11 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
 
   function cardsFrom(url) { return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); }
   Promise.all([
-    // 내 덱(cards.json)이 없으면 예시 덱(examples.json) — 공개 데모
+    // 내 덱(cards.json)이 없으면 예시 덱. Vercel은 vercel.json rewrite가 cards.json→examples.json으로 돌려 404가 안 난다
     cardsFrom('cards.json').catch(function () { return cardsFrom('examples.json'); })
       .then(function (c) { wr('quiz-cards', c); return c; }, function (e) { var c = rd('quiz-cards', []); if (c.length) return c; throw e; }),
     fetch('api/progress').then(function (r) {
-      if (r.status === 404) { server = 'off'; line.textContent = isKo() ? '기록은 이 기기에만 저장된다' : 'Progress is saved on this device'; return {}; }
+      if ((r.status === 404 || r.headers.get('x-quiz-store') === 'off')) { server = 'off'; line.textContent = isKo() ? '기록은 이 기기에만 저장된다' : 'Progress is saved on this device'; return {}; }
       if (!r.ok) throw r.status;
       server = 'on'; return r.json();
     }).catch(function () { return {}; })

@@ -1,4 +1,4 @@
-// middleware(비밀번호 선택) · api/progress(저장소 없으면 404, 형식 검사)
+// middleware(비밀번호 선택) · api/progress(저장소 없으면 200 {} + x-quiz-store: off, 형식 검사)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import middleware from '../middleware.js';
@@ -17,9 +17,9 @@ test('비밀번호 없으면 공개, 있으면 Basic Auth', () => {
   delete process.env.QUIZ_PASSWORD;
 });
 
-test('기록 API: 저장소 없으면 404, 메모리면 늦은 last가 이김, 키 형식 유지', async () => {
+test('기록 API: 저장소 없으면 200 {} + x-quiz-store: off, 메모리면 늦은 last가 이김, 키 형식 유지', async () => {
   for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'QUIZ_DEV_MEMORY']) delete process.env[k];
-  assert.equal((await P.GET()).status, 404);
+  { const r = await P.GET(); assert.equal(r.status, 200); assert.equal(r.headers.get('x-quiz-store'), 'off'); assert.deepEqual(await r.json(), {}); }
   process.env.QUIZ_DEV_MEMORY = '1';
   const post = (b) => P.POST(new Request('http://x/', { method: 'POST', body: JSON.stringify(b) }));
   const rec = (last, box) => ({ ok: 1, miss: 0, box, lastMiss: false, last });
