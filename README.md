@@ -3,7 +3,7 @@
 **Read a three-line card, then use it in a situation.** A small, offline-friendly study app plus an open deck
 format and a quality checker that rejects "memorise this sentence" questions.
 
-[한국어](#한국어) · [Deck format](docs/deck-format.md) · [Checker rules](docs/deck-format.md#checker-rules) · [Make a deck with an LLM](prompts/make-deck.md)
+**[Live demo](https://quiz-cards-demo-iota.vercel.app)** · [한국어](#한국어) · [Deck format](docs/deck-format.md) · [Checker rules](docs/deck-format.md#checker-rules) · [Make a deck with an LLM](prompts/make-deck.md)
 
 | Learn card | Apply it | Explanations for every option | Stats |
 |---|---|---|---|
