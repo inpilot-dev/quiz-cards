@@ -17,6 +17,9 @@ Most flashcards test whether you can repeat a sentence. Quiz Cards tests whether
 2. A **question** puts it in a new situation. Options are real misconceptions, shuffled on screen.
 3. **Every option has a why**, so a wrong pick teaches you which misconception you hold.
 4. You grade yourself — *Knew it · Unsure · Didn't know* — and a Leitner schedule decides when you see the card again.
+5. **Today's 5** (3 reviews + 2 new) with a progress ring and a day streak. Correct answers build a combo.
+6. **Concept progress**: answer a deck's questions alone on **3 different days in a row** (a miss resets it; the try right after a learn card is practice and does not count). Then the app asks you to **explain it in your own words**. It stores the text; feedback happens wherever your notes live (see [Pull progress](#pull-progress-to-your-notes)).
+7. **Flashcards**: flip through learn cards (tap, swipe, ←/→). No grading.
 
 The deck format and the checker are the core of the project. The app is a thin, dependency-free page.
 
@@ -96,9 +99,26 @@ Average 83.1. The two example decks score 100; the checker caught their first dr
 [`skills/make-deck/`](skills/make-deck/SKILL.md) wraps it as a Claude Code skill that must pass `quiz-cards add --min 80`
 before anything is saved. This repo never calls an LLM API itself.
 
+## Pull progress to your notes
+
+`bin/pull-progress.mjs` writes one JSON file per run: for every concept, the days you answered alone, the count toward 3, and your explanation.
+
+```bash
+node bin/pull-progress.mjs --url https://your-deploy --out ~/notes/quiz-progress.json   # QUIZ_PASSWORD from env
+npm run pull                                                                            # or set "pull" in quiz.config.local.json
+```
+
+```json
+{"pulled": "2026-12-26T09:00:00.000Z", "goal": 3, "concepts": {
+  "idempotency": {"deck": "wiki-idempotency", "days": ["2026-12-16", "2026-12-19", "2026-12-26"], "n": 3, "open": true,
+                  "cards": 2, "seen": 2, "explain": {"text": "…", "at": "2026-12-26T08:58:00Z"}}}}
+```
+
+`"pull": {"url": …, "out": …, "keychain": {"service": …, "account": …}}` in `quiz.config.local.json` reads the password from the macOS keychain.
+
 ## Keyboard
 
-`1`–`5` or `A`–`E` pick · `Enter` next / Knew it · `2` Unsure · `Esc` home.
+`1`–`5` or `A`–`E` pick · `Enter` next / Knew it · `2` Unsure · `Esc` home. Flashcards: `←` `→` move · `Space` flip.
 
 ## Project layout
 
@@ -106,7 +126,8 @@ before anything is saved. This repo never calls an LLM API itself.
 |---|---|
 | `collect.py` | collect decks → `public/cards.json`, checker, `add` (Python stdlib only) |
 | `public/` | the app: `index.html` (progress adapter), `quiz.js` (screens, ko/en strings), `srs.js` (Leitner schedule, stats), `sw.js` |
-| `api/progress.js` | optional progress sync (Upstash Redis REST) |
+| `api/progress.js`, `api/explain.js` | optional sync of progress and explanations (Upstash Redis REST, shared code in `api/_store.js`) |
+| `bin/pull-progress.mjs` | pull per-concept progress + explanations into a JSON file |
 | `middleware.js` | optional password |
 | `tests/` | `npm test` — Python `unittest` + `node --test` |
 
@@ -123,6 +144,9 @@ before anything is saved. This repo never calls an LLM API itself.
 - **배우기 → 적용**: 배우기 카드(3줄 + 예시 하나) 다음에 새 상황 문제. 보기는 실제로 많이 하는 오해이고 화면에서 섞인다.
 - **보기마다 해설**: 틀리면 내가 가진 오해가 무엇인지 안다.
 - **간격 반복**: 알았음·헷갈림·몰랐음으로 스스로 평가하면 Leitner 상자가 다음 볼 날(1·2·4·8·16일)을 정한다. 시작 화면 기본은 "오늘 볼 카드". 주제는 섞어서 낸다. 몰랐음은 세션 끝에 한 번 더.
+- **오늘의 5문제**: 복습 3 + 새 개념 2, 목표 링·연속 일수(🔥). 연속으로 맞히면 콤보.
+- **개념별 진도**: 같은 덱을 **서로 다른 날 혼자 연속 3번** 맞히면(틀리면 0, 배우기 카드 직후 문제는 연습이라 안 셈) **내 말로 설명하기**가 열린다. 설명은 저장만 하고, 피드백은 노트 쪽에서 받는다 — `npm run pull`이 개념별 날짜·횟수·설명을 JSON 한 파일로 가져온다.
+- **카드 넘기기**: 배우기 카드를 앞뒤로 뒤집으며 훑는다(탭·스와이프·←/→). 기록은 안 바뀐다.
 - **통계**: 정답률·본 카드·연속 일수·주제별 약한 순·상자별 카드 수.
 - **PWA·오프라인·한/영 화면**, 키보드 단축키.
 
