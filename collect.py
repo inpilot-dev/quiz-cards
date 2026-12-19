@@ -113,11 +113,14 @@ class Legacy(HTMLParser):
         self.buf = None   # 모으는 글
         self.where = None  # q | opt | why
         self.in_title = self.in_json = False
+        self.in_svg = 0
 
     def handle_starttag(self, tag, a):
         a = dict(a)
-        if tag == "title":
+        if tag == "title" and not self.title and not self.in_svg:  # 문서 제목 하나만 — SVG 안 <title>은 그림 설명이다(12/19)
             self.in_title = True
+        if tag == "svg":
+            self.in_svg += 1
         if a.get("id") == "quiz" and a.get("data-topic"):  # <section id="quiz" data-topic="…"> = 파일 topic
             self.topic = a["data-topic"]
         if tag == "script" and a.get("id") == "quiz" and a.get("type") == "application/json":
@@ -138,6 +141,8 @@ class Legacy(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
+        if tag == "svg" and self.in_svg:
+            self.in_svg -= 1
         if tag == "script":
             self.in_json = False
         if self.cur is None:

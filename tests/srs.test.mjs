@@ -95,3 +95,9 @@ test('daily: 복습 3 + 새 2, 모자라면 다른 쪽으로 채움', () => {
   assert.ok(!S.daily([rev[0]], (id) => rec[id], (c) => c.t, now).length);
   assert.equal(S.doneToday([...rev, ...fresh], (id) => rec[id], now), 1);
 });
+
+test('stats: 연속 일수는 hist의 날도 센다 (last가 덮여도)', () => {
+  const now = D('2026-12-19');
+  const rec = { a: { ok: 3, miss: 0, box: 2, last: new Date(now).toISOString(), hist: [['2026-12-17', 'k'], ['2026-12-18', 'k'], ['2026-12-19', 'k']] } };
+  assert.equal(S.stats([{ id: 'a' }], (id) => rec[id], () => 't', [], now).streak, 3);
+});

@@ -23,6 +23,14 @@ class Leak(unittest.TestCase):
         self.assertFalse(C.is_leak("읽기 실패: x") or C.is_leak("보기·정답이 맞지 않음: Q1"))
 
 
+class Title(unittest.TestCase):
+    def test_svg_title_is_not_deck_title(self):
+        p = Path(tempfile.mkdtemp()) / "r.html"
+        p.write_text('<head><title>보고서</title></head><svg><title>그림 설명</title></svg>'
+                     '<script type="application/json" id="quiz">' + json.dumps({"items": [OK]}) + "</script>")
+        self.assertEqual(C.read_html(p)[0], "보고서")
+
+
 class Collect(unittest.TestCase):
     def setUp(self):
         C.CFG.update({"block_dirs": ["me"], "pii": {}})
@@ -42,7 +50,7 @@ class Collect(unittest.TestCase):
         self.w("wiki-b.json", {"tags": ["claude"], "topic": "AI", "items": [
             OK, {"q": "연락처는?", "options": ["someone@example.com", "없음"], "answer": 0},
             {"q": "번호는?", "options": ["+852 1234 5678", "없음"], "answer": 0}, learn, leak, {**OK, "q": "주제 개별?", "topic": "개발"}]})
-        self.w("new.html", '<title>새</title><script type="application/json" id="quiz">' + json.dumps({"items": [OK]}) + "</script>")
+        self.w("new.html", '<title>새</title><svg><title>그림 설명</title></svg><script type="application/json" id="quiz">' + json.dumps({"items": [OK]}) + "</script>")
         self.w("old.html", '<title>옛</title><section id="quiz" data-topic="AI 도구"><div class="q card" data-a="1"><p><b>1.</b> 질문 하나?</p>'
                '<ol type="A"><li>가</li><li>나</li></ol><div class="opts"><button>A. 가</button></div>'
                '<details><summary>해설</summary><ul><li><b>A</b> — 틀리다.</li><li><b>B ✓</b> — 맞다.</li></ul></details></div></section>')

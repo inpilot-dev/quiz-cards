@@ -1,6 +1,6 @@
 /* 오프라인: 화면 파일은 캐시 먼저, 덱(cards.json·examples.json)은 네트워크 먼저(실패하면 캐시), 기록 API는 손대지 않는다.
    파일을 바꾸면 VERSION을 올린다 — 옛 캐시는 activate 때 지운다. */
-var VERSION = 'qz-v1';
+var VERSION = 'qz-v2';
 var SHELL = ['./', 'index.html', 'quiz.js', 'srs.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

@@ -94,6 +94,7 @@
       if (!r) return;
       seen++; t.seen++; ok += r.ok || 0; miss += r.miss || 0; t.ok += r.ok || 0; t.miss += r.miss || 0;
       if (r.last) set[day(r.last)] = 1;
+      (r.hist || []).forEach(function (h) { set[day(h[0] + 'T12:00:00')] = 1; }); // last만 보면 덮인 날이 빠진다
     });
     var today = day(now), streak = 0, d = set[today] ? today : today - 1;
     while (set[d]) { streak++; d--; }

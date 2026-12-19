@@ -1,7 +1,8 @@
-/* 퀴즈 카드 — 배우기 카드 → 적용 문제 → 자기 평가(알았음·헷갈림·몰랐음). 해설은 아래 시트.
+/* 퀴즈 카드 — 오늘의 5문제(복습 3 + 새 2) · 배우기 카드 → 적용 문제 → 자기 평가 · 개념별 진도 → 내 말로 설명하기 · 뒤집는 카드.
    QuizSession(el, cards, store)   — srs.js 먼저 불러야 한다
      cards: [{id, src, deck?, tags[], topic, q, options[], answer, why[], cite?, learn?: {title, lines[], ex}}]
-     store: {get(id) → {ok, miss, last, box, lastMiss} | undefined, put(id, rec), days() → [날짜 번호]}
+     store: {get(id) → {ok, miss, last, box, lastMiss, hist?} | undefined, put(id, rec), days() → [날짜 번호],
+             explainGet(개념) → {text, at} | null, explainPut(개념, text) → {offline?}}
    CSS는 이 파일이 넣는다(.qz 아래만). 색 토큰은 index.html body 배경과 맞춘다. */
 (function () {
   var CSS = `
@@ -146,6 +147,57 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 
 .qz .stage{animation:qz-in .28s cubic-bezier(.16,1,.3,1)}
 @keyframes qz-in{from{opacity:0;transform:translateX(14px)}}
+/* 홈: 오늘 목표 · 연속 일수 (말해보카식) */
+.qz .fire{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:.95rem;padding:6px 12px;border-radius:99px;background:var(--s);border:2px solid var(--b)}
+.qz .fire.lit{color:#e8590c;border-color:#ffc9a8;background:#fff4ec}
+@media (prefers-color-scheme:dark){.qz .fire.lit{background:#3a2216;border-color:#7a3d1c;color:#ff9a5c}}
+.qz .goal{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;margin:18px 0 12px;padding:18px;border-radius:22px;background:var(--s);border:2px solid var(--b);border-bottom-width:5px}
+.qz .ring{width:84px;height:84px;position:relative}
+.qz .ring svg{width:84px;height:84px;transform:rotate(-90deg)}
+.qz .ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+.qz .ring .bg{stroke:var(--b)}.qz .ring .fg{stroke:var(--ok);transition:stroke-dashoffset .6s cubic-bezier(.16,1,.3,1)}
+.qz .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
+.qz .goal h2{font-size:1.15rem;font-weight:800;margin:0 0 2px}
+.qz .goal p{margin:0 0 12px;color:var(--m);font-size:.9rem}
+.qz .goal .btn{min-height:50px}
+.qz .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* 개념별 진도: 서로 다른 날 혼자 맞힌 횟수 n/3 */
+.qz .cp{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:12px 0;border-top:2px solid var(--b)}
+.qz .cp>span{font-weight:700;font-size:.95rem;line-height:1.35}
+.qz .seg-bar{display:flex;gap:4px}.qz .seg-bar i{width:22px;height:10px;border-radius:99px;background:var(--b)}
+.qz .seg-bar i.on{background:var(--ok)}.qz .cp.open .seg-bar i{background:#f2b705}
+.qz .cp em{font-style:normal;color:var(--m);font-size:.85rem;font-weight:800;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}
+.qz .mini{min-height:40px;padding:6px 12px;border-radius:12px;border:2px solid var(--ad);border-bottom-width:4px;background:var(--a);color:var(--on-a);font-weight:800;font-size:.85rem}
+.qz .mini.done{background:var(--oks);border-color:var(--ok);color:var(--ok)}
+.qz details.more>summary,.qz details.custom>summary{cursor:pointer;font-weight:800;color:var(--a);padding:12px 0;min-height:44px;list-style:none}
+.qz details.more>summary::-webkit-details-marker,.qz details.custom>summary::-webkit-details-marker{display:none}
+.qz details.custom{margin-top:18px;border-top:2px solid var(--b)}
+/* 바로 피드백·콤보 */
+.qz .opt.r.pop{animation:qz-pop .32s}
+@keyframes qz-pop{40%{transform:scale(1.035)}}
+.qz .combo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:.9rem;font-weight:800;color:#e8590c;animation:qz-pop .4s}
+/* 끝 화면 축하 */
+.qz .party{text-align:center;padding:8px 0 4px}
+.qz .party .big{font-size:3.2rem;line-height:1;display:block;animation:qz-bounce .7s cubic-bezier(.16,1,.3,1)}
+@keyframes qz-bounce{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15)}100%{transform:none}}
+.qz .newopen{margin:14px 0 0;padding:16px;border-radius:18px;background:#fff8db;border:2px solid #f2b705}
+@media (prefers-color-scheme:dark){.qz .newopen{background:#33290a;border-color:#8a6a00}}
+.qz .newopen h3{margin:0 0 6px;color:var(--t);font-size:1rem}
+.qz .newopen p{margin:0 0 12px;font-size:.92rem}
+/* 내 말로 설명하기 */
+.qz textarea{width:100%;min-height:200px;padding:14px;border-radius:var(--r);border:2px solid var(--b);background:var(--s);color:var(--t);font:inherit;line-height:1.6;resize:vertical}
+.qz textarea:focus{outline:3px solid var(--a);outline-offset:1px}
+.qz .prev{margin:12px 0 0;color:var(--m);font-size:.9rem}.qz .prev p{white-space:pre-wrap;margin:6px 0 0}
+/* 뒤집는 카드 (퀴즐렛식) */
+.qz .flip{perspective:1200px;height:min(62vh,440px);margin:6px 0 16px;cursor:pointer;touch-action:pan-y}
+.qz .flip .in{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.16,1,.3,1);transform-style:preserve-3d}
+.qz .flip.on .in{transform:rotateY(180deg)}
+.qz .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;background:var(--s);border:2px solid var(--b);border-bottom-width:6px;padding:22px 20px;overflow:auto;display:flex;flex-direction:column}
+.qz .face.front{justify-content:center;align-items:center;text-align:center}
+.qz .face.front h2{font-size:1.6rem;font-weight:800;line-height:1.3}
+.qz .face.front small{margin-top:16px;color:var(--m);font-weight:700}
+.qz .face.back{transform:rotateY(180deg)}
+.qz .face.back .learn{border:0;padding:0;background:none}
 @media (prefers-reduced-motion:reduce){.qz *{animation:none!important;transition:none!important}}`;
 
   var ICON = {
@@ -170,7 +222,17 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       statsT: '통계', rate: '정답률', seenN: '본 카드', streak: '연속 일수', dueN: '오늘 볼 카드', days: '{n}일', weak: '주제별 — 약한 순',
       topicLine: '본 카드 {s}/{n} · 오늘 볼 카드 {d}', boxes: '상자별 카드 수', boxHint: '상자가 높을수록 오래 기억한 카드 — 간격 {g}일',
       noData: '아직 기록이 없다. 한 세션 풀면 여기 채워진다.', back: '돌아가기',
-      keys: '단축키: 1–5 또는 A–E 고르기 · Enter 다음 · 2 헷갈림 · Esc 처음으로'
+      keys: '단축키: 1–5 또는 A–E 고르기 · Enter 다음 · 2 헷갈림 · Esc 처음으로',
+      goalT: '오늘 목표', goalSub: '복습 {r} · 새 개념 {f}', goalDone: '오늘 목표 달성! 더 풀어도 된다', goalGo: '오늘의 {n}문제', goalMore: '{n}문제 더',
+      goalNone: '오늘 볼 카드가 없다. 다음 카드는 {d}.', fire: '{n}일', flipB: '카드 넘기기', custom: '직접 고르기',
+      cpT: '개념별 진도', cpHint: '서로 다른 날 혼자 {g}번 맞히면 내 말로 설명할 차례', cpMore: '모두 보기 ({n})',
+      explainB: '설명하기', explained: '설명함', combo: '{n} 연속',
+      party: '오늘 목표 달성!', partyStreak: '{n}일 연속 공부 중', openT: '이제 내 말로 설명할 차례', openP: '{c} — 서로 다른 날 혼자 {g}번 맞혔다.',
+      explainNow: '지금 설명하기', later: '나중에',
+      exT: '내 말로 설명하기', exP: '노트를 보지 말고 써 보세요. 어디에 쓰는지 한 가지도 같이.', exPh: '이 개념은 …', save: '저장',
+      exPrev: '전에 쓴 설명 ({d})', exSaved: '저장했다', exSavedP: '피드백은 노트 쪽에서 받는다 — 맥에서 기록을 가져가면(bin/pull-progress.mjs) 노트 도구가 이 설명을 읽는다.',
+      exOffline: '이 기기에 저장했다. 온라인이 되면 서버로 보낸다.',
+      flipT: '카드 넘기기', tapFlip: '눌러서 뒤집기', prevC: '이전', nextC: '다음', flipKeys: '← → 넘기기 · Space 뒤집기 · Esc 처음으로', flipNone: '배우기 카드가 있는 덱이 없다.'
     },
     en: {
       today: 'Today', summary: '{n} cards · {d} due today', scope: 'Scope', due: 'Due today', all: 'All', missed: 'Missed & unsure',
@@ -184,7 +246,17 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       statsT: 'Stats', rate: 'Accuracy', seenN: 'Cards seen', streak: 'Day streak', dueN: 'Due today', days: '{n}d', weak: 'Topics — weakest first',
       topicLine: 'seen {s}/{n} · {d} due today', boxes: 'Cards per box', boxHint: 'Higher box = remembered longer — gaps {g} days',
       noData: 'No records yet. Finish one session to fill this in.', back: 'Back',
-      keys: 'Keys: 1–5 or A–E to pick · Enter next · 2 unsure · Esc home'
+      keys: 'Keys: 1–5 or A–E to pick · Enter next · 2 unsure · Esc home',
+      goalT: 'Daily goal', goalSub: '{r} review · {f} new', goalDone: 'Goal reached! Keep going if you like', goalGo: "Today's {n}", goalMore: '{n} more',
+      goalNone: 'Nothing due today. Next card is due {d}.', fire: '{n}d', flipB: 'Flashcards', custom: 'Choose cards',
+      cpT: 'Concepts', cpHint: 'Answer alone on {g} different days, then explain it in your own words', cpMore: 'Show all ({n})',
+      explainB: 'Explain', explained: 'Explained', combo: '{n} in a row',
+      party: 'Daily goal reached!', partyStreak: '{n}-day streak', openT: 'Time to explain it in your own words', openP: '{c} — answered alone on {g} different days.',
+      explainNow: 'Explain now', later: 'Later',
+      exT: 'Explain in your own words', exP: 'Write without looking at the note. Add one place you would use it.', exPh: 'This idea …', save: 'Save',
+      exPrev: 'Your earlier explanation ({d})', exSaved: 'Saved', exSavedP: 'Feedback happens on the notes side — pull it to your Mac (bin/pull-progress.mjs) and your notes tool reads it.',
+      exOffline: 'Saved on this device. It will sync when you are online.',
+      flipT: 'Flashcards', tapFlip: 'Tap to flip', prevC: 'Back', nextC: 'Next', flipKeys: '← → move · Space flip · Esc home', flipNone: 'No deck has learn cards.'
     }
   };
   var LANG = (function () {
@@ -243,35 +315,104 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     function screen() { root.innerHTML = ''; onKey = null; window.scrollTo(0, 0); var s = el('div', { 'class': 'stage' }); root.appendChild(s); return s; }
     var picked = { scope: 'due', n: 10 }; // 시작 화면 고른 값 (세션 동안 유지)
 
+    // 개념 = 덱(wiki-<개념>.json이면 <개념>). 진도는 그 덱 카드들의 hist를 합쳐 센다(srs.js concept).
+    function conceptOf(c) { return name(c.src); }
+    function concepts() {
+      var m = {}, keys = [];
+      cards.forEach(function (c) { var k = conceptOf(c); if (!m[k]) { m[k] = { k: k, label: deckOf(c), cards: [] }; keys.push(k); } m[k].cards.push(c); });
+      return keys.map(function (k) {
+        var o = m[k];
+        o.prog = S.concept(o.cards.map(rec));
+        o.expl = store.explainGet ? store.explainGet(k) : null;
+        o.seen = o.cards.some(function (c) { return rec(c); });
+        return o;
+      });
+    }
+    function segBar(n, g) {
+      var b = el('div', { 'class': 'seg-bar', 'aria-hidden': 'true' });
+      for (var x = 0; x < g; x++) b.appendChild(el('i', { 'class': x < n ? 'on' : '' }));
+      return b;
+    }
+    function conceptRow(o, back) {
+      var g = o.prog.goal, n = Math.min(o.prog.n, g), right;
+      if (o.prog.open || o.expl) {
+        right = el('button', { type: 'button', 'class': 'mini' + (o.expl ? ' done' : ''), text: o.expl ? '✓ ' + T('explained') : T('explainB') });
+        right.onclick = function () { explain(o, back); };
+      } else right = el('em', { text: n + ' / ' + g });
+      return el('div', { 'class': 'cp' + (o.prog.open ? ' open' : '') }, [el('span', { text: o.label }), segBar(n, g), right]);
+    }
+
     function start() {
-      var box = screen();
-      var nDue = cards.filter(due).length;
+      var box = screen(), now = Date.now();
+      var st = S.stats(cards, store.get, topicOf, store.days ? store.days() : [], now);
       var langBtn = el('button', { type: 'button', 'class': 'link', text: T('lang'), lang: LANG === 'ko' ? 'en' : 'ko' });
       langBtn.onclick = function () { LANG = LANG === 'ko' ? 'en' : 'ko'; try { localStorage.setItem('quiz-lang', LANG); } catch (e) {} document.documentElement.lang = LANG; start(); };
-      box.appendChild(el('div', { 'class': 'hd' }, [el('h1', { text: T('today') }), langBtn]));
-      box.appendChild(el('p', { 'class': 'muted', text: t('summary', { n: cards.length, d: nDue }) }));
+      box.appendChild(el('div', { 'class': 'hd' }, [el('h1', { text: T('today') }), el('div', { style: 'display:flex;align-items:center;gap:12px' }, [
+        el('span', { 'class': 'fire' + (st.studiedToday ? ' lit' : ''), title: T('streak') }, ['🔥 ', t('fire', { n: st.streak })]), langBtn])]));
+
+      // 오늘 목표: 5문제(복습 3 + 새 2). 다 했으면 같은 규칙으로 5문제 더.
+      var GOAL = S.DAILY.review + S.DAILY.fresh, done = S.doneToday(cards, store.get, now);
+      var set = S.daily(cards, store.get, topicOf, now, shuffle(cards));
+      var nRev = set.filter(function (c) { return rec(c) && rec(c).last; }).length;
+      var R = 36, C = 2 * Math.PI * R, frac = Math.min(done / GOAL, 1);
+      var ring = el('div', { 'class': 'ring', role: 'img', 'aria-label': T('goalT') + ' ' + Math.min(done, GOAL) + ' / ' + GOAL });
+      ring.innerHTML = '<svg viewBox="0 0 84 84"><circle class="bg" cx="42" cy="42" r="' + R + '"/><circle class="fg" cx="42" cy="42" r="' + R +
+        '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - frac)).toFixed(1) + '"/></svg>';
+      ring.appendChild(el('b', { text: (done >= GOAL ? '✓' : done + '/' + GOAL) }));
+      var daily = el('button', { 'class': 'btn ' + (done >= GOAL ? 'okb' : 'pri'), type: 'button',
+        text: set.length ? (done >= GOAL ? t('goalMore', { n: set.length }) : t('goalGo', { n: set.length })) : T('home') });
+      daily.disabled = !set.length;
+      daily.onclick = function () { if (set.length) run(set); };
+      var next = Math.min.apply(null, cards.map(function (c) { return S.dueDay(rec(c)); }));
+      box.appendChild(el('div', { 'class': 'goal' }, [ring, el('div', {}, [
+        el('h2', { text: done >= GOAL ? T('goalDone') : T('goalT') }),
+        el('p', { text: set.length ? t('goalSub', { r: nRev, f: set.length - nRev }) : (isFinite(next) ? t('goalNone', { d: whenDay(next) }) : T('empty')) }),
+        daily])]));
+
+      var fl = el('button', { 'class': 'btn', type: 'button', text: '🃏 ' + T('flipB') });
+      fl.onclick = function () { flip(start); };
+      var stb = el('button', { 'class': 'btn', type: 'button', text: '📊 ' + T('stats') });
+      stb.onclick = function () { stats(start); };
+      box.appendChild(el('div', { 'class': 'two' }, [fl, stb]));
+
+      // 개념별 진도: 설명할 차례인 것 → 진도 높은 것 → 본 것 순. 6개 넘으면 접는다.
+      var cs = concepts().filter(function (o) { return o.seen || o.expl; }).sort(function (a, b) {
+        return ((b.prog.open && !b.expl) - (a.prog.open && !a.expl)) || b.prog.n - a.prog.n || (a.label < b.label ? -1 : 1);
+      });
+      if (cs.length) {
+        box.appendChild(el('h3', { text: T('cpT') }));
+        box.appendChild(el('p', { 'class': 'muted', style: 'margin:-4px 0 6px', text: t('cpHint', { g: S.STREAK_GOAL }) }));
+        cs.slice(0, 6).forEach(function (o) { box.appendChild(conceptRow(o, start)); });
+        if (cs.length > 6) box.appendChild(el('details', { 'class': 'more' }, [el('summary', { text: t('cpMore', { n: cs.length }) })].concat(cs.slice(6).map(function (o) { return conceptRow(o, start); }))));
+      }
+
+      // 직접 고르기 (예전 시작 화면): 범위·주제·출처·문제 수
+      var cust = el('details', { 'class': 'custom' }, [el('summary', { text: '⚙️ ' + T('custom') })]);
+      box.appendChild(cust);
+      var nDue = cards.filter(due).length;
+      cust.appendChild(el('p', { 'class': 'muted', text: t('summary', { n: cards.length, d: nDue }) }));
 
       function group(title, key, items, label, type) {
-        box.appendChild(el('h3', { text: title, id: key + '-h' }));
+        cust.appendChild(el('h3', { text: title, id: key + '-h' }));
         var g = el('div', { 'class': 'chips' + (type === 'radio' ? ' seg3' : ''), role: type === 'radio' ? 'radiogroup' : 'group', 'aria-labelledby': key + '-h' });
         items.forEach(function (it) {
           var inp = el('input', { type: type || 'checkbox', name: key, value: it[0] });
           inp.checked = type === 'radio' ? it[0] === picked.scope : true;
           g.appendChild(el('label', { 'class': 'chip', title: label(it[0]) }, [inp, el('span', {}, [label(it[0]), el('b', { text: String(it[1]) })])]));
         });
-        box.appendChild(g);
+        cust.appendChild(g);
       }
       group(T('scope'), 'qz-scope', [['due', nDue], ['all', cards.length], ['missed', cards.filter(missed).length]], T, 'radio');
       group(T('topics'), 'qz-topic', counts(cards, topicOf), topicLabel);
       group(T('decks'), 'qz-src', counts(cards, function (c) { return c.src; }), function (s) { var c = cards.filter(function (x) { return x.src === s; })[0]; return deckOf(c); });
 
-      box.appendChild(el('h3', { text: T('count'), id: 'qz-n-h' }));
+      cust.appendChild(el('h3', { text: T('count'), id: 'qz-n-h' }));
       // ponytail: 숫자 조절은 기본 range 하나 + 빠른 칩. 고른 범위 수가 최댓값이다.
       var range = el('input', { type: 'range', min: '1', step: '1', 'aria-labelledby': 'qz-n-h', 'class': 'range' });
       var nOut = el('output', { 'class': 'nout' });
       var quick = el('div', { 'class': 'chips seg' });
-      box.appendChild(el('div', { 'class': 'count' }, [range, nOut]));
-      box.appendChild(quick);
+      cust.appendChild(el('div', { 'class': 'count' }, [range, nOut]));
+      cust.appendChild(quick);
       [5, 10, 20, 0].forEach(function (k) {
         var bt = el('button', { type: 'button', 'class': 'chip-btn', text: k ? String(k) : T('allN') });
         bt.onclick = function () { range.value = String(k ? Math.min(k, +range.max) : range.max); sync(); };
@@ -280,11 +421,9 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 
       var msg = el('p', { 'class': 'msg', 'aria-live': 'polite' }), caught = false;
       var go = el('button', { 'class': 'btn pri', type: 'button', text: T('start') });
-      var st = el('button', { 'class': 'btn', type: 'button', text: T('stats') });
-      st.onclick = function () { stats(start); };
-      box.appendChild(el('div', { 'class': 'foot' }, [msg, go, st]));
+      cust.appendChild(el('div', { 'class': 'foot', style: 'margin-top:20px' }, [msg, go]));
 
-      function vals(n) { return [].map.call(box.querySelectorAll('input[name=' + n + ']:checked'), function (i) { return i.value; }); }
+      function vals(n) { return [].map.call(cust.querySelectorAll('input[name=' + n + ']:checked'), function (i) { return i.value; }); }
       function scoped(c) { var s = vals('qz-scope')[0]; return s === 'all' || (s === 'due' ? due(c) : missed(c)); }
       function poolNow() {
         var s = vals('qz-src'), tp = vals('qz-topic');
@@ -294,13 +433,12 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         picked.scope = vals('qz-scope')[0];
         // 출처 칩 숫자 = 고른 주제·범위 안에서의 수. 0이면 흐리게.
         var tp = vals('qz-topic');
-        [].forEach.call(box.querySelectorAll('input[name=qz-src]'), function (inp) {
+        [].forEach.call(cust.querySelectorAll('input[name=qz-src]'), function (inp) {
           var k = cards.filter(function (c) { return c.src === inp.value && tp.indexOf(topicOf(c)) >= 0 && scoped(c); }).length;
           inp.nextSibling.lastChild.textContent = String(k);
           inp.parentNode.classList.toggle('zero', !k);
         });
         var n = poolNow().length;
-        var next = Math.min.apply(null, cards.map(function (c) { return S.dueDay(rec(c)); }));
         caught = !n && picked.scope === 'due' && !nDue && isFinite(next);
         range.max = String(Math.max(n, 1));
         range.value = String(Math.min(picked.n, n) || 1);
@@ -313,20 +451,27 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         msg.textContent = caught ? t('caught', { d: whenDay(next) }) : n ? '' : T('empty');
       }
       function sync() { if (!range.disabled) picked.n = +range.value; nOut.textContent = range.disabled ? '0' : range.value + ' / ' + range.max; }
-      box.addEventListener('change', function (e) { if (e.target !== range) update(); });
+      cust.addEventListener('change', function (e) { if (e.target !== range) update(); });
       range.addEventListener('input', sync);
       update();
 
       go.onclick = function () {
-        if (caught) { box.querySelector('input[name=qz-scope][value=all]').checked = true; update(); }
+        if (caught) { cust.querySelector('input[name=qz-scope][value=all]').checked = true; update(); }
         var pool = poolNow();
         if (pool.length) run(S.order(shuffle(pool), store.get, topicOf, Date.now()).slice(0, +range.value));
       };
-      onKey = function (e) { if (e.key === 'Enter' && document.activeElement === document.body) go.click(); };
+      onKey = function (e) { if (e.key === 'Enter' && document.activeElement === document.body) daily.click(); };
+      daily.focus({ preventScroll: true });
     }
 
     function run(list) {
       var i = 0, tally = { know: 0, unsure: 0, miss: 0 }, wrong = [], byTopic = {}, done = {};
+      var learned = {}, combo = 0, best = 0;
+      var GOAL = S.DAILY.review + S.DAILY.fresh, doneBefore = S.doneToday(cards, store.get, Date.now());
+      // 세션 전 개념 진도 — 끝 화면에서 '이번에 3회가 된 개념'을 찾는다
+      var before = {};
+      concepts().forEach(function (o) { before[o.k] = o.prog.open; });
+      function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
       function head(box, c) {
         var x = el('button', { 'class': 'x', type: 'button', 'aria-label': T('close'), svg: 'x' });
@@ -348,6 +493,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         var box = screen();
         head(box, c);
         box.appendChild(learnCard(c.learn));
+        learned[c.id] = 1; // 배우기 카드를 보고 바로 푸는 문제 = 연습 (개념 진도에 안 셈)
         var go = el('button', { 'class': 'btn pri', type: 'button', text: T('tryQ') });
         go.onclick = function () { ask(c, false); };
         box.appendChild(el('div', { 'class': 'foot' }, [go]));
@@ -385,13 +531,15 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
             if (+x.dataset.k === c.answer) x.classList.add('r');
             else if (x !== b) x.classList.add('dim');
           });
-          if (!ok) b.classList.add('w');
+          if (!ok) { b.classList.add('w'); if (!done[c.id]) combo = 0; buzz([30, 40, 30]); }
+          else { b.classList.add('pop'); if (!done[c.id]) { combo++; best = Math.max(best, combo); } buzz(15); }
           sheet(c, k, ok);
         }
 
         function sheet(c, k, ok) {
           var inner = el('div');
-          inner.appendChild(el('h2', { id: 'qz-res' }, [el('span', { svg: ok ? 'ok' : 'x' }), ok ? T('right') : T('wrong')]));
+          inner.appendChild(el('h2', { id: 'qz-res' }, [el('span', { svg: ok ? 'ok' : 'x' }), ok ? T('right') : T('wrong'),
+            ok && combo >= 2 ? el('span', { 'class': 'combo', text: '🔥 ' + t('combo', { n: combo }) }) : null]));
           if (!ok) inner.appendChild(el('p', { 'class': 'ans', text: T('answerIs') + c.options[c.answer] }));
           function why(label, j) { if (c.why[j]) inner.appendChild(el('p', {}, [el('b', { 'class': 'lb', text: label + ' · ' }), c.why[j]])); }
           why(ok ? T('pickRight') : T('pick'), k);
@@ -433,7 +581,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         // 같은 세션에서 두 번째 보는 카드(몰랐음 → 한 번 더)는 기록을 바꾸지 않는다: 상자는 첫 답으로 정한다
         if (!done[c.id]) {
           done[c.id] = 1;
-          store.put(c.id, S.grade(rec(c), gr, Date.now()));
+          store.put(c.id, S.grade(rec(c), gr, Date.now(), !!learned[c.id]));
           tally[gr]++;
           var tp = byTopic[topicOf(c)] = byTopic[topicOf(c)] || { n: 0, ok: 0 };
           tp.n++; if (gr === 'know') tp.ok++; else wrong.push(c);
@@ -443,13 +591,35 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       }
 
       function end() {
-        var box = screen(), n = tally.know + tally.unsure + tally.miss;
+        var box = screen(), n = tally.know + tally.unsure + tally.miss, now = Date.now();
         box.classList.add('end');
-        box.appendChild(el('h1', { text: t('doneN', { n: n }) }));
+        // 오늘 목표를 이번 세션에서 넘겼으면 축하
+        if (doneBefore < GOAL && S.doneToday(cards, store.get, now) >= GOAL) {
+          var st0 = S.stats(cards, store.get, topicOf, store.days ? store.days() : [], now);
+          box.appendChild(el('div', { 'class': 'party', role: 'status' }, [el('span', { 'class': 'big', 'aria-hidden': 'true', text: '🎉' }),
+            el('h1', { text: T('party') }), el('p', { 'class': 'muted', text: '🔥 ' + t('partyStreak', { n: st0.streak }) })]));
+          buzz([20, 60, 20, 60, 40]);
+        } else box.appendChild(el('h1', { text: t('doneN', { n: n }) }));
+        // 이번 세션에서 3회가 된 개념: 지금 설명하기 / 나중에 (12/15 합의 — 미뤄도 오늘 복습은 끝)
+        concepts().filter(function (o) { return o.prog.open && !before[o.k] && !o.expl; }).forEach(function (o) {
+          var now1 = el('button', { 'class': 'btn pri', type: 'button', text: T('explainNow') });
+          now1.onclick = function () { explain(o, start); };
+          var later = el('button', { 'class': 'btn', type: 'button', text: T('later') });
+          later.onclick = function () { later.parentNode.parentNode.remove(); };
+          box.appendChild(el('div', { 'class': 'newopen' }, [el('h3', { text: '✨ ' + T('openT') }),
+            el('p', { text: t('openP', { c: o.label, g: o.prog.goal }) }), el('div', { 'class': 'row' }, [later, now1])]));
+        });
         box.appendChild(el('p', { 'class': 'score' }, [String(tally.know), el('small', { text: ' / ' + n })]));
         box.appendChild(el('div', { 'class': 'tiles' }, [
           el('div', { 'class': 'tile ok' }, [el('b', { text: String(tally.know) }), el('span', { text: T('knew') })]),
           el('div', { 'class': 'tile no' }, [el('b', { text: String(tally.unsure + tally.miss) }), el('span', { text: T('shaky') })])]));
+        var touched = {};
+        list.forEach(function (c) { touched[conceptOf(c)] = 1; });
+        var tc = concepts().filter(function (o) { return touched[o.k]; });
+        if (tc.length) {
+          box.appendChild(el('h3', { text: T('cpT') }));
+          tc.forEach(function (o) { box.appendChild(conceptRow(o, start)); });
+        }
         box.appendChild(el('h3', { text: T('byTopic') }));
         Object.keys(byTopic).sort().forEach(function (k) {
           var tp = byTopic[k];
@@ -469,6 +639,89 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         home.focus({ preventScroll: true });
       }
       show();
+    }
+
+    // 내 말로 설명하기: 노트를 안 보고 쓴다. 채점은 여기서 하지 않는다 — 노트 쪽 도구(pull-progress → 예: brain /승격)가 읽는다.
+    function explain(o, back) {
+      var box = screen(), prev = store.explainGet ? store.explainGet(o.k) : null;
+      var bk = el('button', { 'class': 'x', type: 'button', 'aria-label': T('back'), svg: 'x' });
+      bk.onclick = back;
+      box.appendChild(el('div', { 'class': 'top' }, [bk, el('h1', { text: T('exT') })]));
+      box.appendChild(el('span', { 'class': 'tag', text: o.label }));
+      box.appendChild(el('p', { 'class': 'muted', style: 'margin:0 0 14px', text: T('exP') }));
+      var ta = el('textarea', { 'aria-label': T('exT'), placeholder: T('exPh'), maxlength: '4000' });
+      box.appendChild(ta);
+      if (prev) box.appendChild(el('details', { 'class': 'prev' }, [el('summary', { text: t('exPrev', { d: S.ymd(prev.at) }) }), el('p', { text: prev.text })]));
+      var sv = el('button', { 'class': 'btn pri', type: 'button', text: T('save') });
+      sv.disabled = true;
+      ta.addEventListener('input', function () { sv.disabled = !ta.value.trim(); });
+      sv.onclick = function () {
+        var res = store.explainPut(o.k, ta.value.trim());
+        var after = screen();
+        after.classList.add('end');
+        after.appendChild(el('div', { 'class': 'party', role: 'status' }, [el('span', { 'class': 'big', 'aria-hidden': 'true', text: '✍️' }),
+          el('h1', { text: T('exSaved') }), el('p', { 'class': 'muted', text: o.label })]));
+        after.appendChild(el('p', { 'class': 'muted', text: T('exSavedP') }));
+        if (res && res.offline) after.appendChild(el('p', { 'class': 'muted', text: T('exOffline') }));
+        var home = el('button', { 'class': 'btn pri', type: 'button', text: T('home') });
+        home.onclick = start;
+        after.appendChild(el('div', { 'class': 'foot' }, [home]));
+        home.focus({ preventScroll: true });
+      };
+      box.appendChild(el('div', { 'class': 'foot', style: 'margin-top:16px' }, [sv]));
+      onKey = function (e) { if (e.key === 'Escape') back(); };
+      ta.focus();
+    }
+
+    // 뒤집는 카드(퀴즐렛식): 배우기 카드 앞면 = 제목, 뒷면 = 3줄 + 예시. 기록은 바꾸지 않는다.
+    function flip(back) {
+      var seenT = {}, deck = [];
+      S.order(shuffle(cards), store.get, topicOf, Date.now()).forEach(function (c) {
+        if (c.learn && !seenT[c.learn.title]) { seenT[c.learn.title] = 1; deck.push(c); }
+      });
+      var k = 0, box = screen();
+      var bk = el('button', { 'class': 'x', type: 'button', 'aria-label': T('back'), svg: 'x' });
+      bk.onclick = back;
+      var bar = el('div', { 'class': 'bar', role: 'progressbar', 'aria-label': T('progress') }, [el('i')]);
+      var cnt = el('span', { 'class': 'cnt' });
+      box.appendChild(el('div', { 'class': 'top' }, [bk, bar, cnt]));
+      if (!deck.length) { box.appendChild(el('p', { 'class': 'muted', text: T('flipNone') })); return; }
+      var tag = el('span', { 'class': 'tag' });
+      var card = el('div', { 'class': 'flip', role: 'button', tabindex: '0', 'aria-label': T('tapFlip') });
+      var prevB = el('button', { 'class': 'btn', type: 'button', text: '← ' + T('prevC') });
+      var nextB = el('button', { 'class': 'btn pri', type: 'button', text: T('nextC') + ' →' });
+      box.appendChild(tag); box.appendChild(card);
+      box.appendChild(el('div', { 'class': 'row' }, [prevB, nextB]));
+      box.appendChild(el('p', { 'class': 'keys', text: T('flipKeys') }));
+      function draw() {
+        var c = deck[k];
+        tag.textContent = topicLabel(topicOf(c)) + ' · ' + deckOf(c);
+        card.classList.remove('on');
+        card.innerHTML = '';
+        card.appendChild(el('div', { 'class': 'in' }, [
+          el('div', { 'class': 'face front' }, [el('h2', { text: c.learn.title }), el('small', { text: T('tapFlip') })]),
+          el('div', { 'class': 'face back' }, [learnCard(c.learn)])]));
+        bar.firstChild.style.width = Math.max(4, Math.round((k + 1) / deck.length * 100)) + '%';
+        cnt.textContent = (k + 1) + ' / ' + deck.length;
+        prevB.disabled = k === 0; nextB.disabled = k === deck.length - 1;
+      }
+      function go(d) { var n = k + d; if (n >= 0 && n < deck.length) { k = n; draw(); } }
+      card.onclick = function () { card.classList.toggle('on'); };
+      prevB.onclick = function () { go(-1); };
+      nextB.onclick = function () { go(1); };
+      var x0 = null;
+      card.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      card.addEventListener('touchend', function (e) {
+        if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (Math.abs(dx) > 50) { e.preventDefault(); go(dx < 0 ? 1 : -1); }
+      });
+      onKey = function (e) {
+        if (e.key === 'Escape') back();
+        else if (e.key === 'ArrowRight') go(1);
+        else if (e.key === 'ArrowLeft') go(-1);
+        else if (e.key === ' ' || e.key === 'Enter') { if (document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); card.click(); } }
+      };
+      draw();
     }
 
     function stats(back) {
