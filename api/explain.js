@@ -1,5 +1,5 @@
 // 내 말로 설명하기 — 개념(덱 이름)별 내 설명. GET → {개념: {text, at}}, POST {concept, text} → 늦은 at이 이긴다.
-// 채점·피드백은 여기서 하지 않는다. 맥의 bin/pull-progress.mjs가 가져가 노트 쪽(예: brain /승격)에서 본다.
+// 채점·피드백은 여기서 하지 않는다. 맥의 bin/pull-progress.mjs가 가져가 노트 도구에서 본다.
 import { getAll, putMany, json, off, NO_STORE } from './_store.js';
 const KEY = 'quiz:explain';
 

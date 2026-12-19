@@ -641,7 +641,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       show();
     }
 
-    // 내 말로 설명하기: 노트를 안 보고 쓴다. 채점은 여기서 하지 않는다 — 노트 쪽 도구(pull-progress → 예: brain /승격)가 읽는다.
+    // 내 말로 설명하기: 노트를 안 보고 쓴다. 채점은 여기서 하지 않는다 — 노트 쪽 도구(bin/pull-progress.mjs)가 읽는다.
     function explain(o, back) {
       var box = screen(), prev = store.explainGet ? store.explainGet(o.k) : null;
       var bk = el('button', { 'class': 'x', type: 'button', 'aria-label': T('back'), svg: 'x' });

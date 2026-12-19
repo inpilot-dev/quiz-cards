@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 퀴즈 기록을 맥으로 가져온다 — 개념별 '서로 다른 날 혼자 맞힌 날'과 내 설명을 JSON 한 파일로.
-// 노트 도구(예: brain /승격)가 이 파일을 읽는다. 쓰기만 하고 서버 기록은 바꾸지 않는다.
+// 노트 도구가 이 파일을 읽는다. 쓰기만 하고 서버 기록은 바꾸지 않는다.
 //
 //   node bin/pull-progress.mjs                      # quiz.config.local.json의 "pull" 설정
 //   node bin/pull-progress.mjs --url http://localhost:4319 --out /tmp/progress.json
