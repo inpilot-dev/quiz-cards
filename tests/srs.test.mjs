@@ -49,3 +49,49 @@ test('stats: 정답률·주제별·연속 일수', () => {
   assert.deepEqual([s.byTopic.web.seen, s.byTopic.db.miss, s.byTopic.web.due], [1, 2, 1]);
   assert.equal(S.stats(cards, (id) => rec[id], (c) => c.t, [], D('2026-12-12')).streak, 0);
 });
+
+test('grade: hist에 날짜·결과를 남기고, 배운 직후 연습은 p', () => {
+  let r = S.grade(undefined, 'know', D('2026-12-15'), true);
+  assert.deepEqual(r.hist, [['2026-12-15', 'p']]);
+  r = S.grade(r, 'know', D('2026-12-16'));
+  r = S.grade(r, 'unsure', D('2026-12-17'));
+  r = S.grade(r, 'miss', D('2026-12-18'), true); // 틀림은 연습이어도 틀림
+  assert.deepEqual(r.hist.map((h) => h[1]), ['p', 'k', 'u', 'm']);
+  let x;
+  for (let i = 0; i < 50; i++) x = S.grade(x, 'know', D('2026-12-01') + i * 864e5);
+  assert.equal(x.hist.length, 40);
+});
+
+test('concept: 서로 다른 날 혼자 연속 3회 (12/15 합의 예시)', () => {
+  // 12/15 배움(연습) → 16·19·26 혼자 맞힘 = 3회, 열림
+  const a = { hist: [['2026-12-15', 'p'], ['2026-12-16', 'k'], ['2026-12-19', 'k']] };
+  const b = { hist: [['2026-12-26', 'k']] }; // 같은 개념의 다른 카드
+  const c = S.concept([a, b]);
+  assert.deepEqual(c.days, ['2026-12-16', '2026-12-19', '2026-12-26']);
+  assert.ok(c.open);
+  // 같은 날 두 번 맞혀도 1회
+  assert.equal(S.concept([{ hist: [['2026-12-16', 'k'], ['2026-12-16', 'k']] }]).n, 1);
+  // 헷갈림(힌트)은 횟수 유지, 틀리면 0
+  assert.equal(S.concept([{ hist: [['2026-12-16', 'k'], ['2026-12-17', 'u'], ['2026-12-18', 'k']] }]).n, 2);
+  assert.equal(S.concept([{ hist: [['2026-12-16', 'k'], ['2026-12-17', 'k'], ['2026-12-18', 'm']] }]).n, 0);
+  // 그날 하나라도 틀리면 그날은 0으로 (다른 카드를 맞혔어도)
+  assert.equal(S.concept([{ hist: [['2026-12-16', 'k'], ['2026-12-17', 'k']] }, { hist: [['2026-12-17', 'm']] }]).n, 0);
+  // hist 없는 옛 기록은 0
+  assert.deepEqual(S.concept([{ ok: 3, box: 2 }, undefined]), { days: [], n: 0, open: false, goal: 3 });
+});
+
+test('daily: 복습 3 + 새 2, 모자라면 다른 쪽으로 채움', () => {
+  const now = D('2026-12-20'), old = new Date(D('2026-12-10')).toISOString();
+  const mk = (p, n) => Array.from({ length: n }, (_, i) => ({ id: p + i, t: 't' + (i % 2) }));
+  const rev = mk('r', 6), fresh = mk('f', 6), rec = {};
+  rev.forEach((c) => (rec[c.id] = { box: 1, last: old }));
+  const ids = (L) => L.map((c) => c.id[0]).sort().join('');
+  assert.equal(ids(S.daily([...rev, ...fresh], (id) => rec[id], (c) => c.t, now)), 'ffrrr');
+  assert.equal(ids(S.daily([...rev, ...fresh.slice(0, 1)], (id) => rec[id], (c) => c.t, now)), 'frrrr');
+  assert.equal(ids(S.daily([...rev.slice(0, 1), ...fresh], (id) => rec[id], (c) => c.t, now)), 'ffffr');
+  assert.equal(S.daily([], () => undefined, (c) => c.t, now).length, 0);
+  // 오늘 이미 본 카드(다음 볼 날이 미래)는 안 나온다
+  rec.r0 = { box: 3, last: new Date(now).toISOString() };
+  assert.ok(!S.daily([rev[0]], (id) => rec[id], (c) => c.t, now).length);
+  assert.equal(S.doneToday([...rev, ...fresh], (id) => rec[id], now), 1);
+});

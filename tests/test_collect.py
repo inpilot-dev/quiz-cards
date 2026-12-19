@@ -8,6 +8,21 @@ import collect as C
 OK = {"q": "캐시가 가득 찼을 때 LRU가 버리는 것은?", "options": ["가장 최근에 쓴 것", "가장 오래 안 쓴 것"], "answer": 1, "why": ["틀림", "맞음"]}
 
 
+class Pii(unittest.TestCase):
+    def test_phone_not_long_numbers(self):
+        rx = dict(C.pii_rules())["전화"]
+        for hit in ("+852 1234 5678", "010-1234-5678", "01012345678"):
+            self.assertTrue(rx.search(hit), hit)
+        for miss in ("0.1 + 0.2가 0.30000000000000004", "1234567890123456"):
+            self.assertFalse(rx.search(miss), miss)
+
+
+class Leak(unittest.TestCase):
+    def test_only_privacy_stops(self):
+        self.assertTrue(C.is_leak("me/ 출처") and C.is_leak("전화 패턴") and C.is_leak("UID 패턴"))
+        self.assertFalse(C.is_leak("읽기 실패: x") or C.is_leak("보기·정답이 맞지 않음: Q1"))
+
+
 class Collect(unittest.TestCase):
     def setUp(self):
         C.CFG.update({"block_dirs": ["me"], "pii": {}})
@@ -31,10 +46,12 @@ class Collect(unittest.TestCase):
         self.w("old.html", '<title>옛</title><section id="quiz" data-topic="AI 도구"><div class="q card" data-a="1"><p><b>1.</b> 질문 하나?</p>'
                '<ol type="A"><li>가</li><li>나</li></ol><div class="opts"><button>A. 가</button></div>'
                '<details><summary>해설</summary><ul><li><b>A</b> — 틀리다.</li><li><b>B ✓</b> — 맞다.</li></ul></details></div></section>')
+        self.w("old3.html", '<div class="q card" data-a="b"><p>글자 정답 옛 문항?</p><ol><li>가</li><li>나</li></ol></div>')
         self.w("old2.html", '<div class="q card" data-a="0"><p>주제 없는 옛 문항?</p><ol><li>가</li><li>나</li></ol></div>')
-        cards, bad = C.collect([(t / "me/wiki-a.json", "wiki"), (t / "wiki-b.json", "wiki"), (t / "new.html", "r"), (t / "old.html", "r"), (t / "old2.html", "r")])
+        cards, bad = C.collect([(t / "me/wiki-a.json", "wiki"), (t / "wiki-b.json", "wiki"), (t / "new.html", "r"), (t / "old.html", "r"), (t / "old2.html", "r"), (t / "old3.html", "r")])
         self.assertEqual(sorted(r for _, _, r in bad), ["me/ 출처", "이메일 패턴", "이메일 패턴", "전화 패턴"])
-        self.assertEqual(len(cards), 5)  # new.html의 OK는 wiki-b와 같은 질문 → 한 장
+        self.assertEqual(len(cards), 6)  # new.html의 OK는 wiki-b와 같은 질문 → 한 장
+        self.assertEqual(next(c for c in cards if c["src"] == "old3")["answer"], 1)  # data-a="b" → 1
         old = next(c for c in cards if c["src"] == "old")
         self.assertEqual((old["q"], old["options"], old["answer"], old["why"]), ("질문 하나?", ["가", "나"], 1, ["틀리다.", "맞다."]))
         by = {c["q"]: c for c in cards if c["src"] == "wiki-b"}

@@ -9,7 +9,7 @@
    "out": "public/cards.json"}
   파일 종류
     *.json  덱 (docs/deck-format.md)
-    *.html  1) <script type="application/json" id="quiz"> 2) 없으면 옛 <div class="q card" data-a="N">
+    *.html  1) <script type="application/json" id="quiz"> 2) 없으면 옛 <div class="q card" data-a="N|a~e">
 
 JSON 형식 (quiz 칸·wiki 파일 공통)
   {"title": "…", "tags": ["…"], "items": [
@@ -21,6 +21,7 @@ JSON 형식 (quiz 칸·wiki 파일 공통)
 
 검사: 출처 경로에 block_dirs 칸이 있거나, 문항 글에 이메일·전화(+pii)가 있으면
 그 문항을 빼고 이유를 찍고 exit 2 (`collect.py && vercel --prod`가 멈춘다).
+형식이 깨진 문항(읽기 실패·보기와 정답 불일치)은 빼고 이유만 찍는다 — exit 0.
 
   python3 collect.py            # 모으기
   python -m unittest            # 시험 (tests/)
@@ -30,7 +31,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BASE_PII = {"이메일": r"[\w.+-]+@[\w-]+\.[\w.-]+", "전화": r"\+?\d{2,3}[\s-]?\d{3,4}[\s-]?\d{4}"}
+# 전화: 앞뒤가 숫자·소수점이면 안 잡는다 — 0.30000000000000004 같은 긴 숫자가 걸렸다(12/19)
+BASE_PII = {"이메일": r"[\w.+-]+@[\w-]+\.[\w.-]+", "전화": r"(?<![\d.])\+?\d{2,3}[\s-]?\d{3,4}[\s-]?\d{4}(?![\d.])"}
 CFG = {"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json"}
 EXAMPLES = {"sources": [{"glob": "examples/*.json", "tag": "example"}], "block_dirs": [], "pii": {}, "out": "public/examples.json"}
 
@@ -61,6 +63,17 @@ def check(card, path):
         if rx.search(text):
             return f"{name} 패턴"
     return None
+
+
+def answer_of(v):
+    """옛 문항의 data-a: 숫자(0부터) 또는 보기 글자 a~e(12/2 문서들이 글자로 적었다)."""
+    v = v.strip()
+    return int(v) if v.isdigit() else "abcde".index(v.lower())
+
+
+def is_leak(why):
+    """check()가 낸 개인정보 이유인가 — '<칸>/ 출처' 또는 '<이름> 패턴'."""
+    return why.endswith(" 출처") or why.endswith(" 패턴")
 
 
 def card_id(src, q):
@@ -111,7 +124,7 @@ class Legacy(HTMLParser):
             self.in_json, self.json = True, ""
         if self.cur is None:
             if tag == "div" and {"q", "card"} <= set((a.get("class") or "").split()) and "data-a" in a:
-                self.cur, self.depth = {"q": "", "options": [], "why": [], "answer": int(a["data-a"]), "_sec": None}, 1
+                self.cur, self.depth = {"q": "", "options": [], "why": [], "answer": answer_of(a["data-a"]), "_sec": None}, 1
             return
         if tag == "div":
             self.depth += 1
@@ -379,7 +392,8 @@ def main(argv=None):
         print(f"질 점수 {min(r['score'] for _, r in res)}~{max(r['score'] for _, r in res)} (덱 {len(res)}개) — 자세히: quiz-cards check {CFG['out']}")
     for path, q, why in bad:
         print(f"  뺌 [{why}] {path} · {q}", file=sys.stderr)
-    if bad:
+    # 멈추는 건 개인정보 이유(block_dirs 출처·pii 패턴)뿐이다. 형식이 깨진 문항은 빼고 계속 간다(12/19).
+    if any(is_leak(why) for _, _, why in bad):
         sys.exit(2)
 
 
