@@ -33,8 +33,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # 전화: 앞뒤가 숫자·소수점이면 안 잡는다 — 0.30000000000000004 같은 긴 숫자가 걸렸다(12/19)
 BASE_PII = {"이메일": r"[\w.+-]+@[\w-]+\.[\w.-]+", "전화": r"(?<![\d.])\+?\d{2,3}[\s-]?\d{3,4}[\s-]?\d{4}(?![\d.])"}
-CFG = {"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json"}
-EXAMPLES = {"sources": [{"glob": "examples/*.json", "tag": "example"}], "block_dirs": [], "pii": {}, "out": "public/examples.json"}
+CFG = {"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json", "topics": None}
+EXAMPLES = {"sources": [{"glob": "examples/*.json", "tag": "example"}], "block_dirs": [], "pii": {}, "out": "public/examples.json", "topics": None}
 
 
 def load_config(path=None):
@@ -42,7 +42,7 @@ def load_config(path=None):
     if path is None:
         local = HERE / "quiz.config.local.json"
         path = local if local.exists() else HERE / "quiz.config.json"
-    CFG.update({"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json"})
+    CFG.update({"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json", "topics": None})
     CFG.update(json.loads(Path(path).read_text()))
     return CFG
 
@@ -207,7 +207,28 @@ def sources():
                 yield Path(p), s.get("tag", "deck")
 
 
-def collect(srcs):
+def topic_of(c, root_tag, deck, warn):
+    """설정 topics로 주제를 맞춘다. 없으면 문항 글의 topic 그대로.
+    순서: deck 규칙(덱 제목·파일 이름) → alias → 목록에 있나. 목록 밖이면 '기타'.
+    extra.tags 출처(예: 작업 보고서)에서 '기타'로 떨어진 문항 → extra.name 주제 + extra 표시(오늘의 문제에서 빠짐)."""
+    T = CFG.get("topics")
+    if not T:
+        return c["topic"], False
+    order, alias, ex = T.get("order", []), T.get("alias", {}), T.get("extra") or {}
+    t = next((v for k, v in T.get("deck", {}).items() if k in (deck, c["src"])), None)
+    if t is None:
+        t = alias.get(c["topic"], c["topic"])
+        if t not in order:
+            if c["topic"] != "기타" and root_tag not in ex.get("tags", []):
+                warn.add(f"주제 목록에 없음: {c['topic']} → 기타 ({c['src']})")
+            t = "기타"
+    if t == "기타" and root_tag in ex.get("tags", []) and ex.get("name"):
+        return ex["name"], True
+    return t, False
+
+
+def collect(srcs, warn=None):
+    warn = set() if warn is None else warn
     cards, bad, seen = [], [], set()
     for path, tag in srcs:
         try:
@@ -220,6 +241,9 @@ def collect(srcs):
                 c = make(src, tags, it)
                 if meta["title"]:
                     c["deck"] = meta["title"]
+                c["topic"], extra = topic_of(c, tag, meta["title"], warn)
+                if extra:
+                    c["extra"] = True  # 고를 때만 나온다 (오늘의 문제·개념 진도에서 빠짐)
             except Exception as e:
                 bad.append((path, str(it.get("q", ""))[:40], str(e)))
                 continue
@@ -388,10 +412,17 @@ def main(argv=None):
             print(f"\n{'통과' if not fail else '실패: ' + ', '.join(fail)} (기준 {a.min}점, 오류 0)")
         sys.exit(1 if fail else 0)
     out = HERE / CFG["out"]
-    cards, bad = collect(sources())
+    warn = set()
+    cards, bad = collect(sources(), warn)
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(cards, ensure_ascii=False))
     print(f"{len(cards)}문항 → {out}")
+    if CFG.get("topics"):
+        from collections import Counter
+        n = Counter(c["topic"] for c in cards)
+        print("주제: " + " · ".join(f"{t} {n[t]}" for t in [*CFG["topics"].get("order", []), (CFG["topics"].get("extra") or {}).get("name")] if t and n[t]))
+    for w in sorted(warn):
+        print(f"  {w}", file=sys.stderr)
     if cards:
         res = check_file(out)
         print(f"질 점수 {min(r['score'] for _, r in res)}~{max(r['score'] for _, r in res)} (덱 {len(res)}개) — 자세히: quiz-cards check {CFG['out']}")

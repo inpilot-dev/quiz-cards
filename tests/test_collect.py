@@ -164,5 +164,33 @@ class Examples(unittest.TestCase):
         self.assertEqual(built, json.loads(json.dumps(cards)), "python3 collect.py examples 로 다시 만들 것")
 
 
+class Topics(unittest.TestCase):
+    T = {"order": ["AI활용", "개발·커리어", "기타"], "alias": {"개발": "개발·커리어"},
+         "deck": {"wiki-OCR": "AI활용", "회사 구조": "개발·커리어"}, "extra": {"name": "내 작업", "tags": ["보고서"]}}
+
+    def setUp(self):
+        C.CFG.update({"topics": self.T})
+
+    def tearDown(self):
+        C.CFG["topics"] = None
+
+    def run_(self, src, topic, tag="wiki", deck=""):
+        w = set()
+        return (*C.topic_of({"src": src, "topic": topic}, tag, deck, w), w)
+
+    def test_alias_deck_extra_and_unknown(self):
+        self.assertEqual(self.run_("wiki-트랜잭션", "개발")[:2], ("개발·커리어", False))       # alias
+        self.assertEqual(self.run_("wiki-OCR", "개발")[:2], ("AI활용", False))              # deck 규칙이 alias보다 먼저
+        self.assertEqual(self.run_("r", "기타", "보고서", "회사 구조")[:2], ("개발·커리어", False))  # 덱 제목으로 살린 보고서
+        self.assertEqual(self.run_("r", "기타", "보고서")[:2], ("내 작업", True))              # 작업 보고서 → 따로
+        self.assertEqual(self.run_("r", "AI활용", "보고서")[:2], ("AI활용", False))            # 주제가 맞으면 보고서도 본편
+        t, ex, w = self.run_("wiki-x", "이상한 주제")
+        self.assertEqual((t, ex), ("기타", False)); self.assertTrue(w)                      # 목록 밖 → 기타 + 경고
+
+    def test_no_config_keeps_topic(self):
+        C.CFG["topics"] = None
+        self.assertEqual(self.run_("wiki-x", "아무거나")[:2], ("아무거나", False))
+
+
 if __name__ == "__main__":
     unittest.main()

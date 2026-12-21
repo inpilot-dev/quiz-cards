@@ -47,6 +47,17 @@ Read decks from anywhere (notes folders, HTML reports) with `quiz.config.local.j
   "block_dirs": ["private"], "pii": { "employee id": "\\bE\\d{6}\\b" } }
 ```
 
+Optional `topics` keeps a fixed topic list across decks from many places:
+
+```json
+"topics": { "order": ["AI", "Dev", "Other"],
+            "alias": { "LLM": "AI", "backend": "Dev" },
+            "deck":  { "Company structure": "Dev" },
+            "extra": { "name": "My work", "tags": ["reports"] } }
+```
+
+`deck` (deck title or file name) wins over `alias`. A topic outside `order` becomes `Other` with a warning. Cards from an `extra.tags` source that land in `Other` move to the `extra.name` topic and are marked `extra`: they stay out of the daily set and concept progress, and show up only when you pick that topic.
+
 ## Deploy
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Finpilot-dev%2Fquiz-cards)
@@ -158,7 +169,7 @@ node dev.mjs                          # http://localhost:4319 — 예시 덱 2�
 bin/quiz-cards check examples/*.json  # 덱 질 점수
 ```
 
-내 덱은 `decks/*.json`에 두거나, 다른 폴더를 읽게 `quiz.config.local.json`(gitignore)에 glob을 적고 `python3 collect.py`.
+내 덱은 `decks/*.json`에 두거나, 다른 폴더를 읽게 `quiz.config.local.json`(gitignore)에 glob을 적고 `python3 collect.py`. 주제를 정해 둔 목록으로 맞추려면 같은 파일에 `topics`(order·alias·deck·extra)를 적는다 — 목록 밖 주제는 '기타'가 되고, `extra.tags` 출처에서 '기타'로 떨어진 문항은 `extra.name` 주제로 빠져 오늘의 문제에 안 나온다.
 
 ### 배포
 

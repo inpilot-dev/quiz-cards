@@ -48,6 +48,8 @@ border:2px solid var(--b);border-bottom-width:4px;background:var(--s);font-weigh
 .qz .chip input:not(:checked)+span{color:var(--m)}
 .qz .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .qz .chip.zero span{opacity:.45}
+.qz .chips.src .chip.zero{display:none}
+.qz .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .qz .count{display:flex;align-items:center;gap:14px;margin:12px 0 10px}
 .qz .range{flex:1;min-width:0;accent-color:var(--a);height:32px}
 .qz .nout{min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
@@ -212,7 +214,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
   var STR = {
     ko: {
       today: '오늘 퀴즈', summary: '전체 {n}문항 · 오늘 볼 카드 {d}개', scope: '범위', due: '오늘 볼 카드', all: '전체', missed: '몰랐음·헷갈림',
-      topics: '주제', decks: '출처', count: '문제 수', allN: '전체', start: '시작', stats: '통계', lang: 'English',
+      topics: '주제', decks: '출처', srcHint: '고른 주제 안에서 더 좁히기', count: '문제 수', allN: '전체', start: '시작', stats: '통계', lang: 'English',
       empty: '고른 범위에 문항이 없다. 주제·출처를 하나 더 고르세요.', caught: '오늘 몫 끝. 다음 카드는 {d}. 더 하려면 ‘전체’.', startAll: '전체로 시작',
       tomorrow: '내일', inDays: '{n}일 뒤', close: '그만하고 처음으로', progress: '진행', tryQ: '문제 풀기', relearn: '배우기 카드 다시 보기',
       options: '보기', right: '맞음', wrong: '틀림', answerIs: '정답: ', pick: '내가 고른 것', pickRight: '내가 고른 것 = 정답', answer: '정답',
@@ -236,7 +238,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     },
     en: {
       today: 'Today', summary: '{n} cards · {d} due today', scope: 'Scope', due: 'Due today', all: 'All', missed: 'Missed & unsure',
-      topics: 'Topics', decks: 'Decks', count: 'Cards', allN: 'All', start: 'Start', stats: 'Stats', lang: '한국어',
+      topics: 'Topics', decks: 'Decks', srcHint: 'narrow within the chosen topics', count: 'Cards', allN: 'All', start: 'Start', stats: 'Stats', lang: '한국어',
       empty: 'Nothing in this selection. Pick another topic or deck.', caught: 'Done for today. Next card is due {d}. For more, use “All”.', startAll: 'Start with all cards',
       tomorrow: 'tomorrow', inDays: 'in {n} days', close: 'Stop and go home', progress: 'Progress', tryQ: 'Try the question', relearn: 'Show the learn card again',
       options: 'Options', right: 'Correct', wrong: 'Not quite', answerIs: 'Answer: ', pick: 'Your pick', pickRight: 'Your pick = answer', answer: 'Answer',
@@ -286,11 +288,12 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
   function deckOf(c) { return c.deck || name(c.src); }
   function topicOf(c) { return c.topic || '기타'; }
   function topicLabel(k) { return k === '기타' ? T('other') : k; }
-  function counts(list, f) {
+  function counts(list, f, last) {
     var m = {};
     list.forEach(function (c) { m[f(c)] = (m[f(c)] || 0) + 1; });
-    // 많은 순, '기타'는 맨 뒤
-    return Object.keys(m).sort(function (a, b) { return (a === '기타') - (b === '기타') || m[b] - m[a] || (a < b ? -1 : 1); })
+    // 많은 순, '기타'는 뒤, 따로 뺀 주제(last, 예: 내 작업)는 맨 뒤
+    function rank(k) { return last && last[k] ? 2 : k === '기타' ? 1 : 0; }
+    return Object.keys(m).sort(function (a, b) { return rank(a) - rank(b) || m[b] - m[a] || (a < b ? -1 : 1); })
       .map(function (k) { return [k, m[k]]; });
   }
   function whenDay(d) { var n = d - S.day(Date.now()); return n <= 1 ? T('tomorrow') : t('inDays', { n: n }); }
@@ -310,6 +313,10 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     document.addEventListener('keydown', function (e) { if (onKey && !e.metaKey && !e.ctrlKey && !e.altKey) onKey(e); });
 
     function rec(c) { return store.get(c.id); }
+    // extra 카드(collect.py 설정 topics.extra — 작업 보고서 문항)는 직접 고를 때만 나온다
+    var main = cards.filter(function (c) { return !c.extra; });
+    var extraT = {};
+    cards.forEach(function (c) { if (c.extra) extraT[topicOf(c)] = 1; });
     function missed(c) { var r = rec(c); return r && r.lastMiss; }
     function due(c) { return S.isDue(rec(c), Date.now()); }
     function screen() { root.innerHTML = ''; onKey = null; window.scrollTo(0, 0); var s = el('div', { 'class': 'stage' }); root.appendChild(s); return s; }
@@ -319,7 +326,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     function conceptOf(c) { return name(c.src); }
     function concepts() {
       var m = {}, keys = [];
-      cards.forEach(function (c) { var k = conceptOf(c); if (!m[k]) { m[k] = { k: k, label: deckOf(c), cards: [] }; keys.push(k); } m[k].cards.push(c); });
+      main.forEach(function (c) { var k = conceptOf(c); if (!m[k]) { m[k] = { k: k, label: deckOf(c), cards: [] }; keys.push(k); } m[k].cards.push(c); });
       return keys.map(function (k) {
         var o = m[k];
         o.prog = S.concept(o.cards.map(rec));
@@ -352,7 +359,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 
       // 오늘 목표: 5문제(복습 3 + 새 2). 다 했으면 같은 규칙으로 5문제 더.
       var GOAL = S.DAILY.review + S.DAILY.fresh, done = S.doneToday(cards, store.get, now);
-      var set = S.daily(cards, store.get, topicOf, now, shuffle(cards));
+      var set = S.daily(main, store.get, topicOf, now, shuffle(main));
       var nRev = set.filter(function (c) { return rec(c) && rec(c).last; }).length;
       var R = 36, C = 2 * Math.PI * R, frac = Math.min(done / GOAL, 1);
       var ring = el('div', { 'class': 'ring', role: 'img', 'aria-label': T('goalT') + ' ' + Math.min(done, GOAL) + ' / ' + GOAL });
@@ -363,7 +370,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         text: set.length ? (done >= GOAL ? t('goalMore', { n: set.length }) : t('goalGo', { n: set.length })) : T('home') });
       daily.disabled = !set.length;
       daily.onclick = function () { if (set.length) run(set); };
-      var next = Math.min.apply(null, cards.map(function (c) { return S.dueDay(rec(c)); }));
+      var next = Math.min.apply(null, main.map(function (c) { return S.dueDay(rec(c)); }));
       box.appendChild(el('div', { 'class': 'goal' }, [ring, el('div', {}, [
         el('h2', { text: done >= GOAL ? T('goalDone') : T('goalT') }),
         el('p', { text: set.length ? t('goalSub', { r: nRev, f: set.length - nRev }) : (isFinite(next) ? t('goalNone', { d: whenDay(next) }) : T('empty')) }),
@@ -393,17 +400,22 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       cust.appendChild(el('p', { 'class': 'muted', text: t('summary', { n: cards.length, d: nDue }) }));
 
       function group(title, key, items, label, type) {
-        cust.appendChild(el('h3', { text: title, id: key + '-h' }));
-        var g = el('div', { 'class': 'chips' + (type === 'radio' ? ' seg3' : ''), role: type === 'radio' ? 'radiogroup' : 'group', 'aria-labelledby': key + '-h' });
+        var into = cust;
+        if (key === 'qz-src') { // 출처는 많다(덱 30여 개) — 접어 두고, 고른 주제 안의 것만 보인다
+          into = el('details', { 'class': 'more srcs' }, [el('summary', { text: title + ' · ' + T('srcHint') })]);
+          cust.appendChild(into);
+        }
+        into.appendChild(el('h3', { text: title, id: key + '-h', 'class': key === 'qz-src' ? 'sr' : '' }));
+        var g = el('div', { 'class': 'chips' + (type === 'radio' ? ' seg3' : '') + (key === 'qz-src' ? ' src' : ''), role: type === 'radio' ? 'radiogroup' : 'group', 'aria-labelledby': key + '-h' });
         items.forEach(function (it) {
           var inp = el('input', { type: type || 'checkbox', name: key, value: it[0] });
-          inp.checked = type === 'radio' ? it[0] === picked.scope : true;
+          inp.checked = type === 'radio' ? it[0] === picked.scope : key !== 'qz-topic' || !extraT[it[0]];
           g.appendChild(el('label', { 'class': 'chip', title: label(it[0]) }, [inp, el('span', {}, [label(it[0]), el('b', { text: String(it[1]) })])]));
         });
-        cust.appendChild(g);
+        into.appendChild(g);
       }
       group(T('scope'), 'qz-scope', [['due', nDue], ['all', cards.length], ['missed', cards.filter(missed).length]], T, 'radio');
-      group(T('topics'), 'qz-topic', counts(cards, topicOf), topicLabel);
+      group(T('topics'), 'qz-topic', counts(cards, topicOf, extraT), topicLabel);
       group(T('decks'), 'qz-src', counts(cards, function (c) { return c.src; }), function (s) { var c = cards.filter(function (x) { return x.src === s; })[0]; return deckOf(c); });
 
       cust.appendChild(el('h3', { text: T('count'), id: 'qz-n-h' }));
@@ -676,7 +688,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     // 뒤집는 카드(퀴즐렛식): 배우기 카드 앞면 = 제목, 뒷면 = 3줄 + 예시. 기록은 바꾸지 않는다.
     function flip(back) {
       var seenT = {}, deck = [];
-      S.order(shuffle(cards), store.get, topicOf, Date.now()).forEach(function (c) {
+      S.order(shuffle(main), store.get, topicOf, Date.now()).forEach(function (c) {
         if (c.learn && !seenT[c.learn.title]) { seenT[c.learn.title] = 1; deck.push(c); }
       });
       var k = 0, box = screen();
