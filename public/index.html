@@ -70,16 +70,20 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
     for (var k in remote) { var v = cleanEx(remote[k]); if (v && (!expl[k] || v.at > expl[k].at)) expl[k] = v; }
     wr(EX, expl);
   }
-  function flushEx() {
-    var ks = Object.keys(epend);
-    if (server === 'off' || !ks.length) return Promise.resolve();
-    return ks.reduce(function (p, k) {
-      return p.then(function () {
-        var v = epend[k];
-        return fetch('api/explain', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ concept: k, text: v.text, at: v.at }) })
-          .then(function (r) { if (r.ok && r.headers.get('x-quiz-store') !== 'off' && epend[k] === v) { delete epend[k]; wr(EQ, epend); } });
+  // 설명 하나 보내기 → 'ok'(서버에 있다, 또는 서버를 안 쓴다) · 'later'(못 보냄, epend에 남아 또 보낸다) · 'refused'(서버가 형식을 안 받음)
+  function sendEx(k) {
+    var v = epend[k];
+    return fetch('api/explain', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ concept: k, text: v.text, at: v.at }) })
+      .then(function (r) {
+        if (r.status === 404 || r.headers.get('x-quiz-store') === 'off') return 'ok';
+        if (!r.ok) return r.status === 400 ? 'refused' : 'later';
+        if (epend[k] === v) { delete epend[k]; wr(EQ, epend); }
+        return 'ok';
       });
-    }, Promise.resolve()).catch(function () {});
+  }
+  function flushEx() {
+    if (server === 'off') return;
+    Object.keys(epend).reduce(function (p, k) { return p.then(function () { return sendEx(k); }); }, Promise.resolve()).catch(function () {});
   }
   var store = {
     get: function (id) { return prog[id]; },
@@ -93,9 +97,11 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
     explainPut: function (k, text) {
       var v = { text: text, at: new Date().toISOString() };
       expl[k] = v; wr(EX, expl);
-      if (server === 'off') return { offline: false };
-      epend[k] = v; wr(EQ, epend); flushEx();
-      return { offline: !navigator.onLine };
+      if (server === 'off') return Promise.resolve('ok');
+      if (k.length > QZ_SRS.CONCEPT_MAX) return Promise.resolve('refused'); // 보내도 늘 거절된다 — 이 기기에만 둔다
+      epend[k] = v; wr(EQ, epend);
+      // 느린 망에서 화면이 멈춰 보이지 않게 10초까지만 기다린다 (보내기는 뒤에서 이어진다)
+      return Promise.race([sendEx(k), new Promise(function (r) { setTimeout(r, 10000, 'later'); })]).catch(function () { return 'later'; });
     }
   };
   window.addEventListener('online', function () { flush(); flushEx(); });

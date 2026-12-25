@@ -2,7 +2,7 @@
    QuizSession(el, cards, store)   — srs.js 먼저 불러야 한다
      cards: [{id, src, deck?, tags[], topic, q, options[], answer, why[], cite?, learn?: {title, lines[], ex}}]
      store: {get(id) → {ok, miss, last, box, lastMiss, hist?} | undefined, put(id, rec), days() → [날짜 번호],
-             explainGet(개념) → {text, at} | null, explainPut(개념, text) → {offline?}}
+             explainGet(개념) → {text, at} | null, explainPut(개념, text) → Promise<'ok'|'later'|'refused'>}
    CSS는 이 파일이 넣는다(.qz 아래만). 색 토큰은 index.html body 배경과 맞춘다. */
 (function () {
   var CSS = `
@@ -239,7 +239,9 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       explainNow: '지금 설명하기', later: '나중에',
       exT: '내 말로 설명하기', exP: '노트를 보지 말고 써 보세요. 어디에 쓰는지 한 가지도 같이.', exPh: '이 개념은 …', save: '저장',
       exPrev: '전에 쓴 설명 ({d})', exSaved: '저장했다', exSavedP: '피드백은 노트 쪽에서 받는다 — 맥에서 기록을 가져가면(bin/pull-progress.mjs) 노트 도구가 이 설명을 읽는다.',
-      exOffline: '이 기기에 저장했다. 온라인이 되면 서버로 보낸다.',
+      exSaving: '저장하는 중…', exLocal: '이 기기에만 저장했다',
+      exLater: '서버에는 아직 저장하지 못했다. 글은 이 기기에 남아 있다. 온라인이 되거나 앱을 다시 열면 또 보낸다.',
+      exRefused: '서버가 받지 않아 서버에는 저장하지 못했다. 글은 이 기기에 남아 있다.',
       flipT: '카드 넘기기', tapFlip: '눌러서 뒤집기', prevC: '이전', nextC: '다음', flipKeys: '← → 넘기기 · Space 뒤집기 · Esc 처음으로', flipNone: '배우기 카드가 있는 덱이 없다.'
     },
     en: {
@@ -263,7 +265,9 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       explainNow: 'Explain now', later: 'Later',
       exT: 'Explain in your own words', exP: 'Write without looking at the note. Add one place you would use it.', exPh: 'This idea …', save: 'Save',
       exPrev: 'Your earlier explanation ({d})', exSaved: 'Saved', exSavedP: 'Feedback happens on the notes side — pull it to your Mac (bin/pull-progress.mjs) and your notes tool reads it.',
-      exOffline: 'Saved on this device. It will sync when you are online.',
+      exSaving: 'Saving…', exLocal: 'Saved on this device only',
+      exLater: 'Not saved on the server yet. Your text is kept on this device and will be sent again when you are online or reopen the app.',
+      exRefused: 'The server did not accept it, so it is not saved there. Your text is kept on this device.',
       flipT: 'Flashcards', tapFlip: 'Tap to flip', prevC: 'Back', nextC: 'Next', flipKeys: '← → move · Space flip · Esc home', flipNone: 'No deck has learn cards.'
     }
   };
@@ -675,18 +679,20 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       sv.disabled = true;
       ta.addEventListener('input', function () { sv.disabled = !ta.value.trim(); });
       sv.onclick = function () {
-        var res = store.explainPut(o.k, ta.value.trim());
+        sv.disabled = ta.readOnly = true; sv.textContent = T('exSaving');
+        store.explainPut(o.k, ta.value.trim()).then(function (r) { if (sv.isConnected) saved(r); }); // 기다리다 나갔으면 끌고 오지 않는다
+      };
+      function saved(r) {
         var after = screen();
         after.classList.add('end');
         after.appendChild(el('div', { 'class': 'party', role: 'status' }, [el('span', { 'class': 'big', 'aria-hidden': 'true', text: '✍️' }),
-          el('h1', { text: T('exSaved') }), el('p', { 'class': 'muted', text: o.label })]));
-        after.appendChild(el('p', { 'class': 'muted', text: T('exSavedP') }));
-        if (res && res.offline) after.appendChild(el('p', { 'class': 'muted', text: T('exOffline') }));
+          el('h1', { text: T(r === 'ok' ? 'exSaved' : 'exLocal') }), el('p', { 'class': 'muted', text: o.label })]));
+        after.appendChild(el('p', { 'class': 'muted', text: T({ ok: 'exSavedP', later: 'exLater', refused: 'exRefused' }[r]) }));
         var home = el('button', { 'class': 'btn pri', type: 'button', text: T('home') });
         home.onclick = start;
         after.appendChild(el('div', { 'class': 'foot' }, [home]));
         home.focus({ preventScroll: true });
-      };
+      }
       box.appendChild(el('div', { 'class': 'foot', style: 'margin-top:16px' }, [sv]));
       onKey = function (e) { if (e.key === 'Escape') back(); };
       ta.focus();
