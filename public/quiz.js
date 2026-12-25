@@ -163,7 +163,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 .qz .ring .bg{stroke:var(--b)}.qz .ring .fg{stroke:var(--ok);transition:stroke-dashoffset .6s cubic-bezier(.16,1,.3,1)}
 .qz .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
 .qz .goal h2{font-size:1.15rem;font-weight:800;margin:0 0 2px}
-.qz .goal p{margin:0 0 12px;color:var(--m);font-size:.9rem}
+.qz .goal p{margin:0;color:var(--m);font-size:.9rem}.qz .goal .btn{margin-top:12px}
 .qz .goal .btn{min-height:50px}
 .qz .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* 개념별 진도: 서로 다른 날 혼자 맞힌 횟수 n/3 */
@@ -373,14 +373,13 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - frac)).toFixed(1) + '"/></svg>';
       ring.appendChild(el('b', { text: (done >= GOAL ? '✓' : done + '/' + GOAL) }));
       var daily = el('button', { 'class': 'btn ' + (done >= GOAL ? 'okb' : 'pri'), type: 'button',
-        text: set.length ? (done >= GOAL ? t('goalMore', { n: set.length }) : t('goalGo', { n: set.length })) : T('home') });
-      daily.disabled = !set.length;
+        text: t(done >= GOAL ? 'goalMore' : 'goalGo', { n: set.length }) });
       daily.onclick = function () { if (set.length) run(set); };
       var next = Math.min.apply(null, main.map(function (c) { return S.dueDay(rec(c)); }));
       box.appendChild(el('div', { 'class': 'goal' }, [ring, el('div', {}, [
         el('h2', { text: done >= GOAL ? T('goalDone') : T('goalT') }),
         el('p', { text: set.length ? t('goalSub', { r: nRev, f: set.length - nRev }) : (isFinite(next) ? t('goalNone', { d: whenDay(next) }) : T(cards.length ? 'empty' : 'noCards')) }),
-        daily])]));
+        set.length ? daily : null])])); // 풀 문제가 없으면 단추도 없다
 
       var fl = el('button', { 'class': 'btn', type: 'button', text: '🃏 ' + T('flipB') });
       fl.onclick = function () { flip(start); };
