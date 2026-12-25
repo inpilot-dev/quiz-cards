@@ -54,4 +54,9 @@ test('설명 API: 저장소 없으면 off, 늦은 at이 이김, 형식 검사', 
   for (const bad of [{ concept: '', text: 'x', at: '2026-12-20' }, { concept: '병목', text: ' ', at: '2026-12-20' },
     { concept: '병목', text: 'x'.repeat(4001), at: '2026-12-20' }, { concept: '병목', text: 'x', at: '어제' }, ['x']])
     assert.equal((await post(bad)).status, 400, JSON.stringify(bad).slice(0, 40));
+  // 덱 이름 한도: 화면(srs.js)과 서버가 같은 값
+  await import('../public/srs.js');
+  assert.equal(globalThis.QZ_SRS.CONCEPT_MAX, 200);
+  for (const [n, status] of [[199, 200], [200, 200], [201, 400]])
+    assert.equal((await post({ concept: '가'.repeat(n), text: 'x', at: '2026-12-20T01:00:00Z' })).status, status, n + '자');
 });

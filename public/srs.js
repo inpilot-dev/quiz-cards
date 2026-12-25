@@ -7,6 +7,7 @@
   var GAP = [0, 1, 2, 4, 8, 16]; // 상자별 간격(일). ponytail: 고정 간격, 카드별 난이도(SM-2)는 기록이 쌓이면
   var MAX = GAP.length - 1;
   var HIST = 40, STREAK_GOAL = 3;
+  var CONCEPT_MAX = 200; // 개념(덱) 이름 글자 수 — 설명을 서버에 둘 수 있는 한도. api/explain.js와 같은 값
 
   // 그 기기 시간대의 날짜 번호(1970-01-01 = 0)
   function day(t) { var d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
@@ -112,5 +113,5 @@
     return { total: cards.length, seen: seen, ok: ok, miss: miss, rate: ok + miss ? ok / (ok + miss) : null, byTopic: byTopic, streak: streak, studiedToday: !!set[today] };
   }
 
-  g.QZ_SRS = { GAP: GAP, STREAK_GOAL: STREAK_GOAL, day: day, ymd: ymd, grade: grade, clean: clean, concept: concept, DAILY: DAILY, daily: daily, doneToday: doneToday, dueDay: dueDay, isDue: isDue, interleave: interleave, order: order, stats: stats };
+  g.QZ_SRS = { GAP: GAP, STREAK_GOAL: STREAK_GOAL, CONCEPT_MAX: CONCEPT_MAX, day: day, ymd: ymd, grade: grade, clean: clean, concept: concept, DAILY: DAILY, daily: daily, doneToday: doneToday, dueDay: dueDay, isDue: isDue, interleave: interleave, order: order, stats: stats };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,7 +12,7 @@ export async function POST(request) {
   if (off()) return NO_STORE();
   let b;
   try { b = await request.json(); } catch { return json({ error: 'JSON 아님' }, 400); }
-  const ok = b && typeof b.concept === 'string' && b.concept.trim() && b.concept.length <= 80 &&
+  const ok = b && typeof b.concept === 'string' && b.concept.trim() && b.concept.length <= 200 && // public/srs.js CONCEPT_MAX와 같은 값
     typeof b.text === 'string' && b.text.trim() && b.text.length <= 4000 && typeof b.at === 'string' && !Number.isNaN(Date.parse(b.at));
   if (!ok) return json({ error: '형식이 틀림' }, 400);
   try {
