@@ -6,13 +6,13 @@
    CSS는 이 파일이 넣는다(.qz 아래만). 색 토큰은 index.html body 배경과 맞춘다. */
 (function () {
   var CSS = `
-.qz{--bg:#f6f5f1;--s:#fff;--b:#e3e0d8;--bd:#cfcbc0;--t:#1d1c1a;--m:#67645c;
+.qz{--bg:#f6f5f1;--s:#fff;--b:#e3e0d8;--bd:#cfcbc0;--t:#1d1c1a;--m:#65625a;--hot:#bf3f0b;--hots:#fff4ec;
 --a:#3555d6;--ad:#2440ad;--as:#e9edfd;--on-a:#fff;
 --ok:#12795a;--okd:#0b5a42;--oks:#e1f3ea;--no:#c0352a;--nod:#8f2318;--nos:#fcebe8;
 --r:16px;--sh:0 -10px 30px rgba(20,18,12,.12);
 color:var(--t);font:17px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
 word-break:keep-all;overflow-wrap:anywhere;max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
-@media (prefers-color-scheme:dark){.qz{--bg:#16171a;--s:#202227;--b:#33363d;--bd:#0c0d0f;--t:#eceae4;--m:#a6a39b;
+@media (prefers-color-scheme:dark){.qz{--bg:#16171a;--s:#202227;--b:#33363d;--bd:#0c0d0f;--t:#eceae4;--m:#a6a39b;--hot:#ff9a5c;--hots:#3a2216;
 --a:#8aa4ff;--ad:#4f68c9;--as:#232c4a;--on-a:#0d1430;
 --ok:#52c796;--okd:#22805a;--oks:#15302a;--no:#ff8b7e;--nod:#b8473b;--nos:#3b1f1c;--sh:0 -10px 30px rgba(0,0,0,.5)}}
 .qz *{box-sizing:border-box}
@@ -111,7 +111,7 @@ transition:transform .08s,border-bottom-width .08s,background .15s,border-color 
 .qz .opt[aria-disabled]{cursor:default}
 .qz .opt.r{background:var(--oks);border-color:var(--ok);color:var(--t)}.qz .opt.r .k{background:var(--ok);border-color:var(--ok);color:var(--s)}
 .qz .opt.w{background:var(--nos);border-color:var(--no);color:var(--t);animation:qz-no .35s}.qz .opt.w .k{background:var(--no);border-color:var(--no);color:var(--s)}
-.qz .opt.dim{opacity:.6}
+.qz .opt.dim{opacity:.6}.qz .opt.dim .k{color:var(--t)}
 @keyframes qz-no{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 @media (hover:hover){.qz .opt:not([aria-disabled]):hover,.qz .chip:hover span{border-color:var(--a)}}
 
@@ -153,8 +153,8 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 @keyframes qz-in{from{opacity:0;transform:translateX(14px)}}
 /* 홈: 오늘 목표 · 연속 일수 (말해보카식) */
 .qz .fire{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:.95rem;padding:6px 12px;border-radius:99px;background:var(--s);border:2px solid var(--b)}
-.qz .fire.lit{color:#e8590c;border-color:#ffc9a8;background:#fff4ec}
-@media (prefers-color-scheme:dark){.qz .fire.lit{background:#3a2216;border-color:#7a3d1c;color:#ff9a5c}}
+.qz .fire.lit{color:var(--hot);border-color:#ffc9a8;background:var(--hots)}
+@media (prefers-color-scheme:dark){.qz .fire.lit{border-color:#7a3d1c}}
 .qz .goal{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;margin:18px 0 12px;padding:18px;border-radius:22px;background:var(--s);border:2px solid var(--b);border-bottom-width:5px}
 .qz .ring{width:84px;height:84px;position:relative}
 .qz .ring svg{width:84px;height:84px;transform:rotate(-90deg)}
@@ -179,7 +179,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 /* 바로 피드백·콤보 */
 .qz .opt.r.pop{animation:qz-pop .32s}
 @keyframes qz-pop{40%{transform:scale(1.035)}}
-.qz .combo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:.9rem;font-weight:800;color:#e8590c;animation:qz-pop .4s}
+.qz .combo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:.9rem;font-weight:800;color:var(--hot);animation:qz-pop .4s}
 /* 끝 화면 축하 */
 .qz .party{text-align:center;padding:8px 0 4px}
 .qz .party .big{font-size:3.2rem;line-height:1;display:block;animation:qz-bounce .7s cubic-bezier(.16,1,.3,1)}
@@ -190,6 +190,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 .qz .newopen p{margin:0 0 12px;font-size:.92rem}
 /* 내 말로 설명하기 */
 .qz textarea{width:100%;min-height:200px;padding:14px;border-radius:var(--r);border:2px solid var(--b);background:var(--s);color:var(--t);font:inherit;line-height:1.6;resize:vertical}
+.qz textarea::placeholder{color:var(--m);opacity:1}
 .qz textarea:focus{outline:3px solid var(--a);outline-offset:1px}
 .qz .prev{margin:12px 0 0;color:var(--m);font-size:.9rem}.qz .prev p{white-space:pre-wrap;margin:6px 0 0}
 /* 뒤집는 카드 (퀴즐렛식) */

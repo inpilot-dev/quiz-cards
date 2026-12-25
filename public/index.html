@@ -13,12 +13,13 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f6f5f1}
-@media (prefers-color-scheme:dark){body{background:#16171a;color:#eceae4}}
-#sync{font:12px -apple-system,sans-serif;color:#8a877f;text-align:center;margin-top:12px}
+#sync,#app>p{font:12px -apple-system,sans-serif;color:#65625a;text-align:center;margin-top:12px}
+#app>p{font-size:14px}
+@media (prefers-color-scheme:dark){body{background:#16171a;color:#eceae4}#sync,#app>p{color:#a6a39b}}
 </style>
 </head>
 <body>
-<main id="app"><p style="font:14px -apple-system,sans-serif;color:#8a877f;text-align:center">불러오는 중…</p><noscript>Quiz Cards needs JavaScript. · 이 화면은 JavaScript가 필요하다.</noscript></main>
+<main id="app"><p>불러오는 중…</p><noscript>Quiz Cards needs JavaScript. · 이 화면은 JavaScript가 필요하다.</noscript></main>
 <p id="sync" aria-live="polite"></p>
 <script src="srs.js"></script>
 <script src="quiz.js"></script>
