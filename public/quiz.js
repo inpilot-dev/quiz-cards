@@ -663,7 +663,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       box.appendChild(el('p', { 'class': 'muted', style: 'margin:0 0 14px', text: T('exP') }));
       var ta = el('textarea', { 'aria-label': T('exT'), placeholder: T('exPh'), maxlength: '4000' });
       box.appendChild(ta);
-      if (prev) box.appendChild(el('details', { 'class': 'prev' }, [el('summary', { text: t('exPrev', { d: S.ymd(prev.at) }) }), el('p', { text: prev.text })]));
+      if (prev) box.appendChild(el('details', { 'class': 'prev' }, [el('summary', { text: t('exPrev', { d: prev.at ? S.ymd(prev.at) : '–' }) }), el('p', { text: prev.text })]));
       var sv = el('button', { 'class': 'btn pri', type: 'button', text: T('save') });
       sv.disabled = true;
       ta.addEventListener('input', function () { sv.disabled = !ta.value.trim(); });

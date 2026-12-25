@@ -17,6 +17,15 @@ test('grade: 알았음은 상자 올림, 헷갈림은 하나 내림(최소 1), �
   assert.ok(['ok', 'miss', 'box'].every((f) => Number.isInteger(m[f])) && typeof m.last === 'string');
 });
 
+test('clean: 멀쩡한 기록은 그대로, 깨진 칸만 고치고, 기록이 아니면 null', () => {
+  const good = S.grade(S.grade(undefined, 'know', D('2026-12-01')), 'miss', D('2026-12-02'));
+  assert.deepEqual(S.clean(good), good);
+  for (const x of [null, undefined, 'done', 3, []]) assert.equal(S.clean(x), null);
+  assert.deepEqual(S.clean({ ok: '3', miss: null, box: 99, lastMiss: true, last: 'not a date', hist: 'kkk' }), { ok: 3, miss: 0, box: 5, lastMiss: true, last: '', hist: [] });
+  assert.deepEqual(S.clean({ hist: [null, ['x', 'k'], ['2026-13-45', 'k'], ['2026-12-01', 'z'], ['2026-12-01', 'k']] }).hist, [['2026-12-01', 'k']]);
+  assert.ok(S.isDue(S.clean({ ok: 1, box: 2, last: 5 }), D('2026-12-01'))); // 날짜를 모르면 오늘 볼 카드
+});
+
 test('isDue: 새 카드는 오늘, 상자 n이면 GAP[n]일 뒤', () => {
   assert.ok(S.isDue(undefined, D('2026-12-01')));
   const r = { box: 3, last: new Date(D('2026-12-01')).toISOString() }; // GAP[3] = 4

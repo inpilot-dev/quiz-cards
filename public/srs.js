@@ -25,6 +25,17 @@
     return { ok: (r.ok || 0) + (know ? 1 : 0), miss: (r.miss || 0) + (know ? 0 : 1), box: box, lastMiss: !know, last: new Date(now).toISOString(), hist: hist };
   }
 
+  // 저장소에서 읽은 기록 한 줄을 화면이 쓸 수 있는 꼴로. 기록이 아니면 null, 칸 하나만 깨졌으면 그 칸만 고친다.
+  function clean(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    function n(v) { v = Number(v); return Number.isInteger(v) && v > 0 ? v : 0; }
+    var o = Object.assign({}, r, { ok: n(r.ok), miss: n(r.miss), box: Math.min(n(r.box), MAX), last: typeof r.last === 'string' && !isNaN(Date.parse(r.last)) ? r.last : '' });
+    if ('hist' in o) o.hist = (Array.isArray(r.hist) ? r.hist : []).filter(function (h) {
+      return Array.isArray(h) && /^\d{4}-\d{2}-\d{2}$/.test(h[0]) && !isNaN(Date.parse(h[0])) && /^[kump]$/.test(h[1]);
+    }).slice(-HIST);
+    return o;
+  }
+
   // 개념 진도: 그 개념 카드들의 hist를 날짜순으로 합쳐 센다.
   //   그날 틀린 게 하나라도 있으면 0으로 · 혼자 맞힌 게 있으면 그날 +1 · 헷갈림·연습만 있으면 그대로
   function concept(recs) {
@@ -101,5 +112,5 @@
     return { total: cards.length, seen: seen, ok: ok, miss: miss, rate: ok + miss ? ok / (ok + miss) : null, byTopic: byTopic, streak: streak, studiedToday: !!set[today] };
   }
 
-  g.QZ_SRS = { GAP: GAP, STREAK_GOAL: STREAK_GOAL, day: day, ymd: ymd, grade: grade, concept: concept, DAILY: DAILY, daily: daily, doneToday: doneToday, dueDay: dueDay, isDue: isDue, interleave: interleave, order: order, stats: stats };
+  g.QZ_SRS = { GAP: GAP, STREAK_GOAL: STREAK_GOAL, day: day, ymd: ymd, grade: grade, clean: clean, concept: concept, DAILY: DAILY, daily: daily, doneToday: doneToday, dueDay: dueDay, isDue: isDue, interleave: interleave, order: order, stats: stats };
 })(typeof window !== 'undefined' ? window : globalThis);

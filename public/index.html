@@ -32,11 +32,22 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
   function rd(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
   function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function isKo() { return QZ_LANG() === 'ko'; }
-  var prog = rd(LS, {}), pend = rd(PQ, {}), days = rd(DAYS, []), server = 'unknown'; // unknown | on | off
-  var expl = rd(EX, {}), epend = rd(EQ, {}); // 내 말로 설명하기: {개념: {text, at}} — 늦은 at이 이긴다
+  // 저장된 묶음 {id: 줄} 읽기. 못 쓰는 줄은 빼고, 그때는 원본 글자를 <키>-broken에 남긴다 — 다음 저장이 덮어쓰기 때문이다.
+  function load(k, clean) {
+    var raw = null, o = null, out = {}, bad = false;
+    try { raw = localStorage.getItem(k); o = JSON.parse(raw); } catch (e) {}
+    if (o && typeof o === 'object') for (var id in o) { var v = clean(o[id]); if (v) out[id] = v; else bad = true; }
+    else bad = !!raw;
+    if (bad) try { localStorage.setItem(k + '-broken', raw); } catch (e) {}
+    return out;
+  }
+  function cleanEx(v) { return v && typeof v.text === 'string' ? { text: v.text, at: isNaN(Date.parse(v.at)) ? '' : v.at } : null; }
+  var prog = load(LS, QZ_SRS.clean), pend = load(PQ, QZ_SRS.clean), days = rd(DAYS, []), server = 'unknown'; // unknown | on | off
+  var expl = load(EX, cleanEx), epend = load(EQ, cleanEx); // 내 말로 설명하기: {개념: {text, at}} — 늦은 at이 이긴다
+  days = Array.isArray(days) ? days.filter(Number.isInteger) : [];
 
   function merge(remote) {
-    for (var id in remote) if (!prog[id] || (remote[id].last || '') > (prog[id].last || '')) prog[id] = remote[id];
+    for (var id in remote) { var r = QZ_SRS.clean(remote[id]); if (r && (!prog[id] || r.last > prog[id].last)) prog[id] = r; }
     wr(LS, prog);
   }
   function flush() {
@@ -55,7 +66,7 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
       });
   }
   function mergeEx(remote) {
-    for (var k in remote) if (!expl[k] || (remote[k].at || '') > (expl[k].at || '')) expl[k] = remote[k];
+    for (var k in remote) { var v = cleanEx(remote[k]); if (v && (!expl[k] || v.at > expl[k].at)) expl[k] = v; }
     wr(EX, expl);
   }
   function flushEx() {
