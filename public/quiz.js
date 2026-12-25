@@ -580,7 +580,8 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
           inner.appendChild(el('div', { 'class': 'row' }, row));
           var s = el('div', { 'class': 'sheet ' + (ok ? 'ok' : 'no'), role: 'region', 'aria-labelledby': 'qz-res', 'aria-live': 'polite' }, [inner]);
           root.appendChild(s);
-          box.style.paddingBottom = s.offsetHeight + 16 + 'px';
+          // 해설을 펼치거나 화면을 돌리면 시트가 커진다 — 가려진 보기를 끝까지 올려 볼 수 있게 여백을 맞춘다
+          new ResizeObserver(function () { box.style.paddingBottom = s.offsetHeight + 16 + 'px'; }).observe(s);
           requestAnimationFrame(function () { requestAnimationFrame(function () { s.classList.add('up'); }); });
           primary.focus({ preventScroll: true });
           onKey = function (e) {
