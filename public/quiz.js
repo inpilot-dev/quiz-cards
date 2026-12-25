@@ -218,7 +218,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     ko: {
       today: '오늘 퀴즈', summary: '전체 {n}문항 · 오늘 볼 카드 {d}개', scope: '범위', due: '오늘 볼 카드', all: '전체', missed: '몰랐음·헷갈림',
       topics: '주제', decks: '출처', srcHint: '고른 주제 안에서 더 좁히기', count: '문제 수', allN: '전체', start: '시작', stats: '통계', lang: 'English',
-      empty: '고른 범위에 문항이 없다. 주제·출처를 하나 더 고르세요.', caught: '오늘 몫 끝. 다음 카드는 {d}. 더 하려면 ‘전체’.', startAll: '전체로 시작',
+      empty: '고른 범위에 문항이 없다. 주제·출처를 하나 더 고르세요.', noCards: '아직 문항이 없다. 덱을 넣고 문항을 모으면 여기 나온다.', caught: '오늘 몫 끝. 다음 카드는 {d}. 더 하려면 ‘전체’.', startAll: '전체로 시작',
       tomorrow: '내일', inDays: '{n}일 뒤', close: '그만하고 처음으로', progress: '진행', tryQ: '문제 풀기', relearn: '배우기 카드 다시 보기',
       options: '보기', right: '맞음', wrong: '틀림', answerIs: '정답: ', pick: '내가 고른 것', pickRight: '내가 고른 것 = 정답', answer: '정답',
       more: '다른 보기 해설 {n}개', know: '알았음', unsure: '헷갈림', next: '다음', result: '결과 보기', source: '원문 보기', again: '한 번 더',
@@ -242,7 +242,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     en: {
       today: 'Today', summary: '{n} cards · {d} due today', scope: 'Scope', due: 'Due today', all: 'All', missed: 'Missed & unsure',
       topics: 'Topics', decks: 'Decks', srcHint: 'narrow within the chosen topics', count: 'Cards', allN: 'All', start: 'Start', stats: 'Stats', lang: '한국어',
-      empty: 'Nothing in this selection. Pick another topic or deck.', caught: 'Done for today. Next card is due {d}. For more, use “All”.', startAll: 'Start with all cards',
+      empty: 'Nothing in this selection. Pick another topic or deck.', noCards: 'No cards yet. Add a deck and collect it to see cards here.', caught: 'Done for today. Next card is due {d}. For more, use “All”.', startAll: 'Start with all cards',
       tomorrow: 'tomorrow', inDays: 'in {n} days', close: 'Stop and go home', progress: 'Progress', tryQ: 'Try the question', relearn: 'Show the learn card again',
       options: 'Options', right: 'Correct', wrong: 'Not quite', answerIs: 'Answer: ', pick: 'Your pick', pickRight: 'Your pick = answer', answer: 'Answer',
       more: '{n} more explanations', know: 'Knew it', unsure: 'Unsure', next: 'Next', result: 'See results', source: 'Open source', again: 'Once more',
@@ -376,7 +376,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       var next = Math.min.apply(null, main.map(function (c) { return S.dueDay(rec(c)); }));
       box.appendChild(el('div', { 'class': 'goal' }, [ring, el('div', {}, [
         el('h2', { text: done >= GOAL ? T('goalDone') : T('goalT') }),
-        el('p', { text: set.length ? t('goalSub', { r: nRev, f: set.length - nRev }) : (isFinite(next) ? t('goalNone', { d: whenDay(next) }) : T('empty')) }),
+        el('p', { text: set.length ? t('goalSub', { r: nRev, f: set.length - nRev }) : (isFinite(next) ? t('goalNone', { d: whenDay(next) }) : T(cards.length ? 'empty' : 'noCards')) }),
         daily])]));
 
       var fl = el('button', { 'class': 'btn', type: 'button', text: '🃏 ' + T('flipB') });
@@ -463,7 +463,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
         sync();
         // 다 본 것은 좋은 일 — 오류색이 아니라 맞음색으로
         msg.className = 'msg' + (caught ? ' good' : '');
-        msg.textContent = caught ? t('caught', { d: whenDay(next) }) : n ? '' : T('empty');
+        msg.textContent = caught ? t('caught', { d: whenDay(next) }) : n ? '' : T(cards.length ? 'empty' : 'noCards');
       }
       function sync() { if (!range.disabled) picked.n = +range.value; nOut.textContent = range.disabled ? '0' : range.value + ' / ' + range.max; }
       cust.addEventListener('change', function (e) { if (e.target !== range) update(); });
@@ -700,7 +700,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       bk.onclick = back;
       var bar = el('div', { 'class': 'bar', role: 'progressbar', 'aria-label': T('progress') }, [el('i')]);
       var cnt = el('span', { 'class': 'cnt' });
-      box.appendChild(el('div', { 'class': 'top' }, [bk, bar, cnt]));
+      box.appendChild(el('div', { 'class': 'top' }, deck.length ? [bk, bar, cnt] : [bk]));
       if (!deck.length) { box.appendChild(el('p', { 'class': 'muted', text: T('flipNone') })); return; }
       var tag = el('span', { 'class': 'tag' });
       var card = el('div', { 'class': 'flip', role: 'button', tabindex: '0', 'aria-label': T('tapFlip') });
