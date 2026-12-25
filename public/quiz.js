@@ -61,7 +61,7 @@ border:2px solid var(--b);border-bottom-width:4px;background:var(--s);font-weigh
 .qz .link,.qz .fire{white-space:nowrap}
 .qz .link{border:0;background:none;color:var(--a);font-weight:700;font-size:.9rem;padding:10px 0;min-height:44px}
 .qz .tags{display:flex;gap:6px}.qz .tag.again{color:var(--no);background:var(--nos)}
-.qz .cite a{color:var(--a);font-weight:700;font-size:.9rem}
+.qz .cite a{color:var(--a);font-weight:700;font-size:.9rem;padding:14px 0} /* 누름 자리 44px — 인라인이라 줄 배치는 그대로 */
 .qz .foot .btn+.btn{margin-top:10px}
 .qz .keys{display:none;color:var(--m);font-size:.8rem;margin:4px 0 0}
 @media (hover:hover) and (pointer:fine){.qz .keys{display:block}}
@@ -194,6 +194,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 .qz textarea::placeholder{color:var(--m);opacity:1}
 .qz textarea:focus{outline:3px solid var(--a);outline-offset:1px}
 .qz .prev{margin:12px 0 0;color:var(--m);font-size:.9rem}.qz .prev p{white-space:pre-wrap;margin:6px 0 0}
+.qz .prev summary{cursor:pointer;padding:11px 0;margin:-11px 0} /* 누름 자리 44px, 자리는 그대로 */
 /* 뒤집는 카드 (퀴즐렛식) */
 .qz .flip{perspective:1200px;height:min(62vh,440px);margin:6px 0 16px;cursor:pointer;touch-action:pan-y}
 .qz .flip .in{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.16,1,.3,1);transform-style:preserve-3d}
