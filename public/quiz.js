@@ -64,6 +64,8 @@ border:2px solid var(--b);border-bottom-width:4px;background:var(--s);font-weigh
 .qz .foot .btn+.btn{margin-top:10px}
 .qz .keys{display:none;color:var(--m);font-size:.8rem;margin:4px 0 0}
 @media (hover:hover) and (pointer:fine){.qz .keys{display:block}}
+/* 덱 글의 줄바꿈·들여쓰기(코드)를 살린다 */
+.qz .q,.qz .opt,.qz .learn,.qz .face,.qz .sheet p,.qz .sheet li,.qz ul.miss li{white-space:pre-wrap}
 .qz .top h1{font-size:1.4rem}
 .qz .tiles.four{margin-top:0}
 .qz .tp2{row-gap:2px;margin-bottom:14px}
