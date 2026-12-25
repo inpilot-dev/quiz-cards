@@ -197,9 +197,10 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 .qz .flip .in{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.16,1,.3,1);transform-style:preserve-3d}
 .qz .flip.on .in{transform:rotateY(180deg)}
 .qz .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;background:var(--s);border:2px solid var(--b);border-bottom-width:6px;padding:22px 20px;overflow:auto;display:flex;flex-direction:column}
-.qz .face.front{justify-content:center;align-items:center;text-align:center}
-.qz .face.front h2{font-size:1.6rem;font-weight:800;line-height:1.3}
-.qz .face.front small{margin-top:16px;color:var(--m);font-weight:700}
+/* 가운데 맞춤은 auto 여백으로 — justify-content:center는 넘칠 때 윗줄을 스크롤로도 못 보게 자른다 */
+.qz .face.front{align-items:center;text-align:center}
+.qz .face.front h2{font-size:1.6rem;font-weight:800;line-height:1.3;margin-top:auto}
+.qz .face.front small{margin:16px 0 auto;color:var(--m);font-weight:700}
 .qz .face.back{transform:rotateY(180deg)}
 .qz .face.back .learn{border:0;padding:0;background:none}
 @media (prefers-reduced-motion:reduce){.qz *{animation:none!important;transition:none!important}}`;
