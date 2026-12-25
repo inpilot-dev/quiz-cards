@@ -66,7 +66,7 @@ border:2px solid var(--b);border-bottom-width:4px;background:var(--s);font-weigh
 @media (hover:hover) and (pointer:fine){.qz .keys{display:block}}
 .qz .top h1{font-size:1.4rem}
 .qz .tiles.four{margin-top:0}
-.qz .tp2{grid-template-columns:minmax(64px,auto) 1fr auto;row-gap:2px;margin-bottom:14px}
+.qz .tp2{row-gap:2px;margin-bottom:14px}
 .qz .tp2 small{grid-column:1/-1;color:var(--m);font-weight:600;font-size:.8rem}
 .qz .boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:130px;padding:0 2px}
 .qz .boxes div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
@@ -139,7 +139,7 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
 .qz .tile b{display:block;font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
 .qz .tile span{font-size:.85rem;font-weight:700;color:var(--m)}
 .qz .tile.ok b{color:var(--ok)}.qz .tile.no b{color:var(--no)}
-.qz .tp{display:grid;grid-template-columns:minmax(64px,auto) 1fr auto;align-items:center;gap:12px;margin:0 0 10px;font-weight:700;font-size:.95rem}
+.qz .tp{display:grid;grid-template-columns:minmax(64px,auto) minmax(72px,1fr) auto;align-items:center;gap:12px;margin:0 0 10px;font-weight:700;font-size:.95rem}
 .qz .tp .bar{height:12px}.qz .tp .bar i{background:var(--ok);min-width:0}
 .qz .tp em{font-style:normal;color:var(--m);font-variant-numeric:tabular-nums;font-size:.88rem}
 .qz ul.miss{list-style:none;margin:0;padding:0}
