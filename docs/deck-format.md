@@ -52,6 +52,7 @@ Quality rules on top of the schema: `quiz-cards check` (see [checker rules](#che
 ## Fields
 
 All text is plain text: no Markdown or HTML (backticks and `**` show up literally).
+Line breaks and indentation are kept, so a short code snippet stays readable.
 
 
 ### Deck
