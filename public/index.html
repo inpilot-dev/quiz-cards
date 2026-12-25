@@ -63,7 +63,7 @@ body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 24px;background:#f
         wr(PQ, pend); line.textContent = isKo() ? '기록 저장됨' : 'Progress saved';
       }).catch(function () {
         var n = Object.keys(pend).length;
-        line.textContent = isKo() ? '오프라인 — 기록 ' + n + '개를 이 기기에 보관 중' : 'Offline — keeping ' + n + ' records on this device';
+        line.textContent = isKo() ? '오프라인 — 기록 ' + n + '개를 이 기기에 보관 중' : 'Offline — keeping ' + n + (n === 1 ? ' record' : ' records') + ' on this device';
       });
   }
   function mergeEx(remote) {

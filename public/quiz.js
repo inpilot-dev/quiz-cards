@@ -241,13 +241,13 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
       flipT: '카드 넘기기', tapFlip: '눌러서 뒤집기', prevC: '이전', nextC: '다음', flipKeys: '← → 넘기기 · Space 뒤집기 · Esc 처음으로', flipNone: '배우기 카드가 있는 덱이 없다.'
     },
     en: {
-      today: 'Today', summary: '{n} cards · {d} due today', scope: 'Scope', due: 'Due today', all: 'All', missed: 'Missed & unsure',
+      today: 'Today', summary: '{n} {n:card|cards} · {d} due today', scope: 'Scope', due: 'Due today', all: 'All', missed: 'Missed & unsure',
       topics: 'Topics', decks: 'Decks', srcHint: 'narrow within the chosen topics', count: 'Cards', allN: 'All', start: 'Start', stats: 'Stats', lang: '한국어',
       empty: 'Nothing in this selection. Pick another topic or deck.', noCards: 'No cards yet. Add a deck and collect it to see cards here.', caught: 'Done for today. Next card is due {d}. For more, use “All”.', startAll: 'Start with all cards',
       tomorrow: 'tomorrow', inDays: 'in {n} days', close: 'Stop and go home', progress: 'Progress', tryQ: 'Try the question', relearn: 'Show the learn card again',
       options: 'Options', right: 'Correct', wrong: 'Not quite', answerIs: 'Answer: ', pick: 'Your pick', pickRight: 'Your pick = answer', answer: 'Answer',
-      more: '{n} more explanations', know: 'Knew it', unsure: 'Unsure', next: 'Next', result: 'See results', source: 'Open source', again: 'Once more',
-      explain: 'Explanation', doneN: 'Done: {n} cards', knew: 'Knew it', shaky: 'Unsure or missed', byTopic: 'By topic', review: 'Review these', home: 'Home',
+      more: '{n} more {n:explanation|explanations}', know: 'Knew it', unsure: 'Unsure', next: 'Next', result: 'See results', source: 'Open source', again: 'Once more',
+      explain: 'Explanation', doneN: 'Done: {n} {n:card|cards}', knew: 'Knew it', shaky: 'Unsure or missed', byTopic: 'By topic', review: 'Review these', home: 'Home',
       nextDue: 'Next review', other: 'Other',
       statsT: 'Stats', rate: 'Accuracy', seenN: 'Cards seen', streak: 'Day streak', dueN: 'Due today', days: '{n}d', weak: 'Topics — weakest first',
       topicLine: 'seen {s}/{n} · {d} due today', boxes: 'Cards per box', boxHint: 'Higher box = remembered longer — gaps {g} days',
@@ -270,7 +270,8 @@ padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24
     try { return q ? q[1] : localStorage.getItem('quiz-lang') || (/^ko/i.test(navigator.language) ? 'ko' : 'en'); } catch (e) { return q ? q[1] : 'en'; }
   })();
   window.QZ_LANG = function () { return LANG; };
-  function t(k, v) { return STR[LANG][k].replace(/\{(\w+)\}/g, function (_, x) { return v[x]; }); }
+  // {n} = 값 · {n:card|cards} = 값이 1이면 앞, 아니면 뒤
+  function t(k, v) { return STR[LANG][k].replace(/\{(\w+)(?::(\w+)\|(\w+))?\}/g, function (_, x, one, many) { return one ? (v[x] === 1 ? one : many) : v[x]; }); }
   function T(k) { return STR[LANG][k]; }
 
   function el(tag, attrs, kids) {
