@@ -22,7 +22,8 @@ JSON 형식 (quiz 칸·wiki 파일 공통)
 검사: 출처 경로에 block_dirs 칸이 있거나, 출력에 실리는 글에 이메일·전화(+pii)가 있으면
 그 문항을 빼고 이유를 찍고 exit 2 (`collect.py && vercel --prod`가 멈춘다).
 문항 글뿐 아니라 tags·topic·src·덱 title·파일 이름도 본다. 덱의 칸은 문항이 물려받으므로 덱의 문항이 모두 빠진다.
-형식이 깨진 문항(읽기 실패·보기와 정답 불일치)은 빼고 이유만 찍는다 — exit 0.
+형식이 깨진 문항(읽기 실패·보기와 정답 불일치·객체가 아닌 항목)은 빼고 이유만 찍는다 — exit 0.
+깨진 문항 안에 개인정보도 있으면 exit 2 — 이때는 그 값이 찍히지 않게 질문 대신 몇 번째 항목인지 찍는다.
 
   python3 collect.py            # 모으기
   python -m unittest            # 시험 (tests/)
@@ -78,18 +79,50 @@ def meta_leaks(card):
     return out
 
 
+class Leak(str):
+    """개인정보 때문에 뺀 이유. 형식 오류 이유는 그냥 str — 배포를 멈출지는 글이 아니라 이 종류로 가린다."""
+
+
+def blocked(path):
+    """block_dirs 폴더 아래 파일이면 그 이유, 아니면 None."""
+    hit = set(Path(path).parts) & set(CFG["block_dirs"])
+    return Leak(f"{'/'.join(sorted(hit))}/ 출처") if hit else None
+
+
 def check(card, path):
-    """빼야 할 이유를 돌려준다. 없으면 None."""
-    parts = set(Path(path).parts)
-    hit = parts & set(CFG["block_dirs"])
-    if hit:
-        return f"{'/'.join(sorted(hit))}/ 출처"
+    """개인정보 때문에 빼야 할 이유(Leak)를 돌려준다. 없으면 None."""
+    if blocked(path):
+        return blocked(path)
     lr = card.get("learn") or {}
     text = " ".join([card["q"], *card["options"], *card["why"], lr.get("title", ""), *lr.get("lines", []), lr.get("ex", "")])
     for name, rx in pii_rules():
         if rx.search(text):
-            return f"{name} 패턴"
-    return next(iter(meta_leaks(card)), None)
+            return Leak(f"{name} 패턴")
+    return next(map(Leak, meta_leaks(card)), None)
+
+
+def texts(v):
+    """JSON 값 안의 글과 숫자를 모두 꺼낸다 (객체의 키도)."""
+    if isinstance(v, dict):
+        v = [*v, *v.values()]
+    if isinstance(v, list):
+        for x in v:
+            yield from texts(x)
+    elif v is not None and not isinstance(v, bool):
+        yield str(v)
+
+
+def raw_leaks(raw, deck):
+    """make()가 읽지 못한 항목의 개인정보 이유들. 어느 칸이 깨졌는지 모르니 모르는 칸까지 다 본다.
+    deck = 덱에서 물려받는 칸 {tags, deck, src} (meta_leaks의 card 모양)."""
+    meta = {"tags": "tags", "topic": "topic", "src": "cite"}  # 항목의 칸 → meta_leaks의 칸
+    it = raw if isinstance(raw, dict) else {}
+    body = list(texts({k: v for k, v in it.items() if k not in meta} if it else raw))
+    out = [f"{name} 패턴" for name, rx in pii_rules() if any(rx.search(t) for t in body)]
+    for k, to in meta.items():
+        for t in texts(it.get(k)):
+            out += meta_leaks({to: [t] if to == "tags" else t})
+    return list(dict.fromkeys(out + meta_leaks(deck)))
 
 
 def answer_of(v):
@@ -98,17 +131,14 @@ def answer_of(v):
     return int(v) if v.isdigit() else "abcde".index(v.lower())
 
 
-def is_leak(why):
-    """check()가 낸 개인정보 이유인가 — '<칸>/ 출처' 또는 '[<칸>: ]<이름> 패턴'."""
-    return why.endswith(" 출처") or why.endswith(" 패턴")
-
-
 def card_id(src, q):
     # 출처 + 질문 해시: 같은 문항이 다시 모여도 기록이 이어진다
     return hashlib.sha1(f"{src}\n{' '.join(q.split())}".encode()).hexdigest()[:12]
 
 
 def make(src, tags, it):
+    if not isinstance(it, dict):
+        raise ValueError(f"항목이 객체가 아님 ({type(it).__name__})")
     if "o" in it:  # report-design 이해용 형식: o:[{t, why}], a = 정답 보기 글
         it = {**it, "options": [o["t"] for o in it["o"]], "why": [o.get("why", "") for o in it["o"]],
               "answer": [o["t"] for o in it["o"]].index(it["a"])}
@@ -219,7 +249,10 @@ def load(path, root_tag):
     if isinstance(d, list):
         d = {"items": d}
     dflt = {"topic": d.get("topic"), "src": d.get("source")}
-    items = [{**{k: v for k, v in dflt.items() if v}, **it} if isinstance(it, dict) else it for it in d.get("items", [])]
+    items = d.get("items", [])
+    if not isinstance(items, list):  # 객체를 그대로 돌면 키만 보고 안의 글(개인정보)을 놓친다
+        items = [items]
+    items = [{**{k: v for k, v in dflt.items() if v}, **it} if isinstance(it, dict) else it for it in items]
     return path.stem, [root_tag, *d.get("tags", [])], items, {"title": d.get("title") or title}
 
 
@@ -263,7 +296,7 @@ def collect(srcs, warn=None):
         except Exception as e:  # 깨진 파일 하나가 전체를 막지 않게
             bad.append((path, "-", f"읽기 실패: {e}"))
             continue
-        for it in items:
+        for n, it in enumerate(items, 1):
             try:
                 c = make(src, tags, it)
                 if meta["title"]:
@@ -272,7 +305,11 @@ def collect(srcs, warn=None):
                 if extra:
                     c["extra"] = True  # 고를 때만 나온다 (오늘의 문제·개념 진도에서 빠짐)
             except Exception as e:
-                bad.append((path, str(it.get("q", ""))[:40], str(e)))
+                leaks = raw_leaks(it, {"tags": tags, "deck": meta["title"], "src": src})
+                why = blocked(path) or (Leak(f"{leaks[0]}, 형식도 깨짐") if leaks else str(e))
+                # 개인정보가 있으면 질문도 예외 글도 찍지 않는다 — 둘 다 항목의 값을 그대로 담는다
+                q = "" if isinstance(why, Leak) or not isinstance(it, dict) else str(it.get("q", ""))[:40]
+                bad.append((path, q or f"{n}번째 항목", why))
                 continue
             why = check(c, path)
             if why:
@@ -351,9 +388,12 @@ def check_items(items, deck_src=None, name="check", tags=(), title=""):
             err, warn = item_issues({**c, "src": raw.get("src")}, deck_src)
             err += [("pii", m) for m in meta_leaks({**c, "deck": title})]
         except Exception as e:
-            c, err, warn = None, [("format", str(e))], []
+            leaks = raw_leaks(raw, {"tags": tags, "deck": title, "src": name})
+            c, warn = None, []
+            err = [("format", "형식이 깨짐"), *(("pii", m) for m in leaks)] if leaks else [("format", str(e))]
         score = 0 if err else max(0, 100 - sum(PENALTY[r] for r, _ in warn))
-        rows.append({"n": n, "q": str(raw.get("q", ""))[:60], "score": score,
+        q = "" if not isinstance(raw, dict) or (c is None and leaks) else str(raw.get("q", ""))[:60]  # 깨진 항목의 개인정보는 찍지 않는다
+        rows.append({"n": n, "q": q, "score": score,
                      "errors": [f"{r}: {m}" for r, m in err], "warnings": [f"{r} −{PENALTY[r]}: {m}" for r, m in warn]})
         if c:
             answers.append((c["answer"], len(c["options"])))
@@ -458,7 +498,7 @@ def main(argv=None):
     for path, q, why in bad:
         print(f"  뺌 [{why}] {path} · {q}", file=sys.stderr)
     # 멈추는 건 개인정보 이유(block_dirs 출처·pii 패턴)뿐이다. 형식이 깨진 문항은 빼고 계속 간다(12/19).
-    if any(is_leak(why) for _, _, why in bad):
+    if any(isinstance(why, Leak) for _, _, why in bad):
         sys.exit(2)
 
 

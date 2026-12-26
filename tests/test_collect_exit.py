@@ -39,6 +39,61 @@ class ExitCode(unittest.TestCase):
         self.assertEqual((code, qs), (0, [OK["q"]]), err)  # 형식 문제는 빼고 이유만 찍는다
         self.assertIn("보기·정답이 맞지 않음", err)
 
+    def test_broken_item_ending_like_a_privacy_reason(self):
+        # 이유 글이 " 패턴"·" 출처"로 끝나도 형식 오류는 형식 오류다
+        for q in ("싱글턴 패턴", "인용문의 출처"):
+            with self.subTest(q):
+                self.setUp()
+                code, qs, err = self.run_collect([OK, {**OK, "q": q, "answer": 7}])
+                self.assertEqual((code, qs), (0, [OK["q"]]), err)
+                self.assertIn(f"[보기·정답이 맞지 않음: {q}]", err)
+
+    def test_non_object_items_are_skipped(self):
+        junk = ["그냥 글", 3, None, True, ["목록"]]
+        code, qs, err = self.run_collect([*junk, OK])
+        self.assertEqual((code, qs), (0, [OK["q"]]), err)
+        self.assertEqual(err.count("항목이 객체가 아님"), len(junk), err)
+        self.assertIn("1번째 항목", err)
+
+    def test_broken_item_with_pii_stops_and_hides_it(self):
+        mail, tel = "someone@example.com", "010-1234-5678"
+        cases = {
+            "질문": {**OK, "q": f"문의는 {mail} 으로?", "answer": 7},
+            "질문이 40자에서 잘림": {**OK, "q": "가" * 30 + f" {mail}", "answer": 7},
+            "보기": {**OK, "options": [tel, "없음"], "answer": 7},
+            "정답 칸 (예외 글에 값이 담긴다)": {**OK, "answer": mail},
+            "o 형식의 정답": {"q": "질문?", "o": [{"t": "가"}, {"t": "나"}], "a": mail},
+            "learn": {**OK, "learn": {"title": "제목", "ex": mail}},
+            "모르는 칸": {"question": mail},
+            "키": {mail: "값"},
+            "tags": {**OK, "answer": 7, "tags": [mail]},
+            "src": {**OK, "answer": 7, "src": f"https://example.org/?m={mail}"},
+            "객체가 아닌 글": f"담당 {mail}",
+            "객체가 아닌 목록": [[tel]],
+        }
+        for name, it in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                code, qs, err = self.run_collect([OK, it])
+                self.assertEqual((code, qs), (2, [OK["q"]]), err)
+                self.assertRegex(err, r"(이메일|전화) 패턴, 형식도 깨짐\].* · 2번째 항목")
+                for part in ("someone", "example.com", "1234"):
+                    self.assertNotIn(part, err)
+
+    def test_broken_item_in_blocked_folder_stops(self):
+        code, qs, err = self.run_collect([{**OK, "answer": 7}], folder="private")
+        self.assertEqual((code, qs), (2, []), err)
+
+    def test_broken_item_with_plain_url_does_not_stop(self):
+        # 깨진 항목의 src도 멀쩡한 항목과 같은 좁은 URL 규칙으로 본다
+        code, qs, err = self.run_collect([OK, {**OK, "q": "깨진 문항?", "answer": 7, "src": "https://n.news.naver.com/article/001/0012345678"}])
+        self.assertEqual((code, qs), (0, [OK["q"]]), err)
+
+    def test_items_that_is_not_a_list(self):
+        code, qs, err = self.run_collect({"items": {"question": "someone@example.com"}})
+        self.assertEqual((code, qs), (2, []), err)
+        self.assertNotIn("someone", err)
+
     # ---------- 문항 글 밖의 칸: 출력 파일에 실리는 글은 모두 본다 ----------
     MAIL = "someone@example.com"
     OTHER = {**OK, "q": "새지 않는 다른 문항?"}

@@ -46,8 +46,18 @@ class Pii(unittest.TestCase):
 
 class Leak(unittest.TestCase):
     def test_only_privacy_stops(self):
-        self.assertTrue(C.is_leak("me/ 출처") and C.is_leak("전화 패턴") and C.is_leak("UID 패턴"))
-        self.assertFalse(C.is_leak("읽기 실패: x") or C.is_leak("보기·정답이 맞지 않음: Q1"))
+        C.CFG.update({"block_dirs": ["me"], "pii": {"UID": r"UID\d+"}})
+        self.addCleanup(C.CFG.update, {"block_dirs": [], "pii": {}})
+        t = Path(tempfile.mkdtemp())
+        (t / "me").mkdir()
+        (t / "me/a.json").write_text(json.dumps([OK]))
+        (t / "b.json").write_text(json.dumps([{**OK, "q": "전화 010-1234-5678?"}, {**OK, "q": "UID77?"}, {**OK, "q": "Q1", "answer": 7}]))
+        (t / "c.json").write_text("{")
+        bad = C.collect([(t / n, "t") for n in ("me/a.json", "b.json", "c.json")])[1]
+        why = [w for _, _, w in bad]
+        self.assertEqual(why[:4], ["me/ 출처", "전화 패턴", "UID 패턴", "보기·정답이 맞지 않음: Q1"])
+        self.assertTrue(why[4].startswith("읽기 실패: "))
+        self.assertEqual([isinstance(w, C.Leak) for w in why], [True, True, True, False, False])
 
 
 class Title(unittest.TestCase):
@@ -179,6 +189,12 @@ class Check(unittest.TestCase):
             p.write_text(json.dumps({**kw, "items": [{k: v for k, v in GOOD.items() if k != "src" or "source" not in kw}]}))
             (_, r), = C.check_file(p)
             self.assertEqual(r["errors"], 1 if kw else 0, kw)
+
+    def test_broken_items_in_check(self):
+        # 객체가 아닌 항목이 있어도 끝까지 보고, 깨진 항목의 개인정보는 pii로 잡되 값은 찍지 않는다
+        r = C.check_items([GOOD, "글", None, {**GOOD, "q": "a@b.co", "answer": "a@b.co"}])
+        self.assertEqual([[m.split(":")[0] for m in row["errors"]] for row in r["items"]], [[], ["format"], ["format"], ["format", "pii"]])
+        self.assertNotIn("a@b.co", json.dumps(r))
 
     def test_letter_false_positives(self):
         for w in ["API 키를 HTTP 헤더에 넣는다.", "A/B 테스트로 고른다.", "C언어에서 온 버릇이다.", "Plan과 DB를 나눈다."]:
