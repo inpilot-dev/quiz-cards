@@ -101,6 +101,7 @@ Line breaks and indentation are kept, so a short code snippet stays readable.
 6. **No personal data.** Emails, phone numbers and IDs are rejected, in the item text and in `tags`, `topic`,
    `src`, the deck `title` and the file name. A hit in a deck-level field removes every item that inherits it;
    for the deck `title` and the file name that is the whole deck. `collect` then exits 2, so a chained deploy stops.
+   A malformed item is only skipped (exit 0), unless it also holds personal data: then `collect` exits 2 and prints the item number, not its text.
 
 ## Checker rules
 
@@ -108,7 +109,7 @@ Line breaks and indentation are kept, so a short code snippet stays readable.
 
 | rule | level | what it checks |
 |---|---|---|
-| `format` | error | Required fields, 2–5 distinct options, `answer` in range, one `why` per option |
+| `format` | error | Every item is an object, required fields, 2–5 distinct options, `answer` in range, one `why` per option |
 | `pii` | error | Email, phone, plus patterns from `pii` in the config, in the item text, `tags`, `topic`, `src`, deck `title` and file name. Inside URLs in those extra fields, `/@handle`, `pkg@1.2.3` and plain long numbers are allowed |
 | `why-missing` | error | An option has an empty why |
 | `why-letter` | warn −15 | A why or the question refers to an option by letter ("A는", "option B", "B ✓") |
