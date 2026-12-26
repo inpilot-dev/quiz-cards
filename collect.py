@@ -19,8 +19,9 @@ JSON 형식 (quiz 칸·wiki 파일 공통)
       "learn": {"title": "…", "lines": ["…","…","…"], "ex": "내 작업 예시"}}]}  # 없어도 된다
   리스트만 있어도 된다 (= items).
 
-검사: 출처 경로에 block_dirs 칸이 있거나, 문항 글에 이메일·전화(+pii)가 있으면
+검사: 출처 경로에 block_dirs 칸이 있거나, 출력에 실리는 글에 이메일·전화(+pii)가 있으면
 그 문항을 빼고 이유를 찍고 exit 2 (`collect.py && vercel --prod`가 멈춘다).
+문항 글뿐 아니라 tags·topic·src·덱 title·파일 이름도 본다. 덱의 칸은 문항이 물려받으므로 덱의 문항이 모두 빠진다.
 형식이 깨진 문항(읽기 실패·보기와 정답 불일치)은 빼고 이유만 찍는다 — exit 0.
 
   python3 collect.py            # 모으기
@@ -29,10 +30,17 @@ JSON 형식 (quiz 칸·wiki 파일 공통)
 import argparse, glob, hashlib, json, os, re, sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 # 전화: 앞뒤가 숫자·소수점이면 안 잡는다 — 0.30000000000000004 같은 긴 숫자가 걸렸다(12/19)
 BASE_PII = {"이메일": r"[\w.+-]+@[\w-]+\.[\w.-]+", "전화": r"(?<![\d.])\+?\d{2,3}[\s-]?\d{3,4}[\s-]?\d{4}(?![\d.])"}
+# URL과 파일 이름에서는 좁게 본다 — /@핸들, 버전(react@18.2.0/…), 그림 배율(@2x.png), 글 번호는 개인정보가 아니다.
+# 전화는 +로 시작하거나, 두 군데를 띄웠거나, 010으로 시작하는 11자리일 때만.
+URL_PII = {"이메일": r"(?<!/@)(?<![\w.+-])[\w.+-]+@(?!v?\d+\.\d|\d+x\.)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}",
+           "전화": r"(?<![A-Za-z0-9.])(?:\+\d{2,3}[\s-]?\d{3,4}[\s-]?\d{4}|\d{2,3}[\s-]\d{3,4}[\s-]\d{4}|010\d{8})(?![A-Za-z0-9]|\.\d)"}
+# https://… 또는 host.tld/… (메일 주소의 뒷부분은 URL로 치지 않는다)
+URL = re.compile(r"(?<![\w@.+-])(?:https?://|(?:[\w-]+\.)+[A-Za-z]{2,}/)\S*")
 CFG = {"sources": [], "block_dirs": [], "pii": {}, "out": "public/cards.json", "topics": None}
 EXAMPLES = {"sources": [{"glob": "examples/*.json", "tag": "example"}], "block_dirs": [], "pii": {}, "out": "public/examples.json", "topics": None}
 
@@ -47,8 +55,27 @@ def load_config(path=None):
     return CFG
 
 
-def pii_rules():
-    return [(k, re.compile(v)) for k, v in {**BASE_PII, **CFG["pii"]}.items()]
+def pii_rules(url=False):
+    return [(k, re.compile(v)) for k, v in {**BASE_PII, **(URL_PII if url else {}), **CFG["pii"]}.items()]
+
+
+def meta_leaks(card):
+    """문항 글 밖에서 출력에 실리는 칸(tags·topic·src·덱 title·파일 이름)의 개인정보 이유들.
+    칸마다 따로 본다 — 이어 붙이면 숫자 태그들이 전화번호처럼 보인다."""
+    out = []
+    for where, vals in [("tags", card.get("tags", [])), ("topic", [card.get("topic")]), ("src", [card.get("cite")]),
+                        ("덱 title", [card.get("deck")]), ("파일 이름", [card.get("src")])]:
+        plain, urls = [], []
+        for v in (str(v) for v in vals if v):
+            if where == "파일 이름":
+                urls.append(v)
+            else:
+                urls += [unquote(u) for u in URL.findall(v)]  # someone%40example.com
+                plain.append(URL.sub(" | ", v))
+        hits = [name for texts, rules in ((plain, pii_rules()), (urls, pii_rules(url=True)))
+                for name, rx in rules if any(rx.search(t) for t in texts)]
+        out += [f"{where}: {name} 패턴" for name in dict.fromkeys(hits)]
+    return out
 
 
 def check(card, path):
@@ -62,7 +89,7 @@ def check(card, path):
     for name, rx in pii_rules():
         if rx.search(text):
             return f"{name} 패턴"
-    return None
+    return next(iter(meta_leaks(card)), None)
 
 
 def answer_of(v):
@@ -72,7 +99,7 @@ def answer_of(v):
 
 
 def is_leak(why):
-    """check()가 낸 개인정보 이유인가 — '<칸>/ 출처' 또는 '<이름> 패턴'."""
+    """check()가 낸 개인정보 이유인가 — '<칸>/ 출처' 또는 '[<칸>: ]<이름> 패턴'."""
     return why.endswith(" 출처") or why.endswith(" 패턴")
 
 
@@ -314,13 +341,15 @@ def item_issues(it, deck_src=None):
     return err, warn
 
 
-def check_items(items, deck_src=None):
-    """[{q,…}] → 결과 dict. 항목 점수 = 100 − 경고, 오류면 0. 덱 점수 = 평균 − 덱 경고."""
+def check_items(items, deck_src=None, name="check", tags=(), title=""):
+    """[{q,…}] → 결과 dict. 항목 점수 = 100 − 경고, 오류면 0. 덱 점수 = 평균 − 덱 경고.
+    name(파일 이름)·tags·title은 덱의 칸 — 개인정보만 본다."""
     rows, answers, longest = [], [], 0
     for n, raw in enumerate(items, 1):
         try:
-            c = make("check", [], raw)
+            c = make(name, tags, raw)
             err, warn = item_issues({**c, "src": raw.get("src")}, deck_src)
+            err += [("pii", m) for m in meta_leaks({**c, "deck": title})]
         except Exception as e:
             c, err, warn = None, [("format", str(e))], []
         score = 0 if err else max(0, 100 - sum(PENALTY[r] for r, _ in warn))
@@ -355,9 +384,9 @@ def check_file(path):
             by = {}
             for c in d:
                 by.setdefault(c["src"], []).append({**c, "src": c.get("cite")})
-            return [(k, check_items(v)) for k, v in by.items()]
-    _, _, items, meta = load(path, "check")
-    return [(meta["title"] or path.stem, check_items(items))]
+            return [(k, check_items(v, name=k, title=v[0].get("deck", ""))) for k, v in by.items()]
+    name, tags, items, meta = load(path, "check")
+    return [(meta["title"] or name, check_items(items, name=name, tags=tags, title=meta["title"]))]
 
 
 def print_report(name, r):

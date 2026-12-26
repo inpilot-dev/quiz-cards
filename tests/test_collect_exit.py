@@ -12,9 +12,9 @@ class ExitCode(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.t = Path(d.name)
 
-    def run_collect(self, items, folder="decks"):
+    def run_collect(self, items, folder="decks", name="d.json"):
         """임시 덱·설정으로 실제 명령을 돌린다 → (종료 코드, 모인 질문들, stderr). 저장소의 public/은 안 쓴다."""
-        deck = self.t / folder / "d.json"
+        deck = self.t / folder / name
         deck.parent.mkdir()
         deck.write_text(json.dumps(items))
         out = self.t / "cards.json"
@@ -38,6 +38,60 @@ class ExitCode(unittest.TestCase):
         code, qs, err = self.run_collect([OK, {**OK, "q": "정답 번호가 보기 밖?", "answer": 7}])
         self.assertEqual((code, qs), (0, [OK["q"]]), err)  # 형식 문제는 빼고 이유만 찍는다
         self.assertIn("보기·정답이 맞지 않음", err)
+
+    # ---------- 문항 글 밖의 칸: 출력 파일에 실리는 글은 모두 본다 ----------
+    MAIL = "someone@example.com"
+    OTHER = {**OK, "q": "새지 않는 다른 문항?"}
+
+    def assert_item_stops(self, where, **kw):
+        """문항 하나의 칸이 새면 그 문항만 빠지고 exit 2."""
+        code, qs, err = self.run_collect([{**OK, **kw}, self.OTHER])
+        self.assertEqual((code, qs), (2, [self.OTHER["q"]]), err)
+        self.assertIn(f"[{where}: ", err)
+
+    def assert_deck_stops(self, where, name="d.json", **kw):
+        """덱의 칸이 새면 그 칸을 물려받는 문항이 모두 빠지고 exit 2."""
+        code, qs, err = self.run_collect({**kw, "items": [OK, self.OTHER]}, name=name)
+        self.assertEqual((code, qs), (2, []), err)
+        self.assertIn(f"[{where}: ", err)
+
+    def test_item_tags_stop(self):
+        self.assert_item_stops("tags", tags=["캐시", self.MAIL])
+
+    def test_item_topic_stops(self):
+        self.assert_item_stops("topic", topic=f"문의 {self.MAIL}")
+
+    def test_item_src_stops(self):
+        self.assert_item_stops("src", src="상담 메모 010-1234-5678")
+
+    def test_item_src_url_with_email_stops(self):
+        self.assert_item_stops("src", src="https://example.org/doc?user=someone%40example.com")
+
+    def test_deck_title_stops_whole_deck(self):
+        self.assert_deck_stops("덱 title", title=f"{self.MAIL} 의 덱")
+
+    def test_deck_topic_stops_whole_deck(self):
+        self.assert_deck_stops("topic", topic=self.MAIL)
+
+    def test_deck_tags_stop_whole_deck(self):
+        self.assert_deck_stops("tags", tags=[self.MAIL])
+
+    def test_deck_source_stops_whole_deck(self):
+        self.assert_deck_stops("src", source=f"mailto:{self.MAIL}")
+
+    def test_file_name_stops_whole_deck(self):
+        self.assert_deck_stops("파일 이름", name="010-1234-5678.json")  # 카드의 src = 파일 이름
+
+    def test_overridden_deck_topic_is_not_a_leak(self):
+        # 덱 topic을 문항이 모두 덮어쓰면 출력에 안 실린다 → 막지 않는다
+        code, qs, err = self.run_collect({"topic": self.MAIL, "items": [{**OK, "topic": "캐시"}]})
+        self.assertEqual((code, qs), (0, [OK["q"]]), err)
+
+    def test_handle_and_long_number_urls_do_not_stop(self):
+        urls = ["https://www.youtube.com/@name", "https://n.news.naver.com/article/001/0012345678"]
+        items = [{**OK, "q": f"출처가 URL인 문항 {n}?", "src": u} for n, u in enumerate(urls)]
+        code, qs, err = self.run_collect({"title": "HTTP 9110 정리", "topic": "웹 2026", "tags": ["2026-12-26"], "items": items})
+        self.assertEqual((code, len(qs)), (0, len(urls)), err)
 
 
 if __name__ == "__main__":

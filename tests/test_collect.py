@@ -16,6 +16,33 @@ class Pii(unittest.TestCase):
         for miss in ("0.1 + 0.2가 0.30000000000000004", "1234567890123456"):
             self.assertFalse(rx.search(miss), miss)
 
+    OK_URLS = [
+        "https://www.youtube.com/@name", "https://www.youtube.com/@my.name/videos", "https://medium.com/@name/post-1234567890",
+        "https://mastodon.social/@name@example.social/110123456789012345",
+        "https://unpkg.com/react@18.2.0/umd/react.js", "https://cdn.example.org/lib@1.2.3.min.js", "https://example.org/logo@2x.png",
+        "https://www.google.com/maps/place/Seoul/@37.5665,126.9780,17z",
+        "https://n.news.naver.com/article/001/0012345678", "n.news.naver.com/article/001/0012345678",
+        "https://x.com/name/status/1234567890123456789", "https://example.org/p?id=1234567890&t=123456789",
+        "https://example.org/a123-4567-8901-abcd", "https://doi.org/10.1145/3292500.3330701",
+        "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2", "원문 https://example.org/1234567890 3쪽"]
+    BAD_SRC = [
+        "someone@example.com", "mailto:someone@example.com", "https://example.org/?m=someone@example.com",
+        "https://example.org/?m=someone%40example.com", "https://example.org/u/someone@163.com", "someone@example.com/inbox",
+        "tel:010-1234-5678", "https://example.org/call/010-1234-5678.html", "https://example.org/?tel=01012345678",
+        "https://example.org/?tel=%2B852-1234-5678", "https://example.org/1234567890 담당 010 1234 5678"]
+
+    def test_source_urls(self):
+        for t in self.OK_URLS:
+            self.assertEqual(C.meta_leaks({"cite": t}), [], t)
+        for t in self.BAD_SRC:
+            self.assertEqual(len(C.meta_leaks({"cite": t})), 1, t)
+        for t in ("연락처_010-1234-5678", "담당010-1234-5678", "번호+85212345678"):  # 글자에 붙어 있어도
+            self.assertEqual(C.meta_leaks({"src": t}), ["파일 이름: 전화 패턴"], t)
+
+    def test_plain_metadata_is_not_a_leak(self):
+        # 칸을 이어 붙여 보면 숫자 태그 셋이 전화번호처럼 보인다 — 칸마다 따로 본다
+        self.assertEqual(C.meta_leaks({"tags": ["010", "1234", "5678"], "topic": "웹 @멘션", "deck": "RFC 9110 (2026-12-26)", "src": "1734567890-notes"}), [])
+
 
 class Leak(unittest.TestCase):
     def test_only_privacy_stops(self):
@@ -140,6 +167,18 @@ class Check(unittest.TestCase):
             score, hits = self.rules(**kw)
             self.assertEqual(hits, [rule], (rule, hits))
             self.assertEqual(score, 0 if rule in ("why-missing", "pii", "format") else 100 - C.PENALTY[rule], rule)
+
+    def test_pii_outside_item_text(self):
+        for kw in ({"tags": ["a@b.co"]}, {"topic": "a@b.co"}, {"src": "https://x.test/?m=a@b.co"}):
+            self.assertEqual(self.rules(**kw), (0, ["pii"]), kw)
+
+    def test_check_file_sees_deck_fields(self):
+        t = Path(tempfile.mkdtemp())
+        for n, kw in enumerate([{"title": "a@b.co"}, {"tags": ["a@b.co"]}, {"topic": "a@b.co"}, {"source": "a@b.co"}, {}]):
+            p = t / f"d{n}.json"
+            p.write_text(json.dumps({**kw, "items": [{k: v for k, v in GOOD.items() if k != "src" or "source" not in kw}]}))
+            (_, r), = C.check_file(p)
+            self.assertEqual(r["errors"], 1 if kw else 0, kw)
 
     def test_letter_false_positives(self):
         for w in ["API 키를 HTTP 헤더에 넣는다.", "A/B 테스트로 고른다.", "C언어에서 온 버릇이다.", "Plan과 DB를 나눈다."]:
